@@ -1,0 +1,2863 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Remi Indonesia: 3 & 4 Dasar (KQJ–AS)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --felt-center: #136841;
+      --felt-mid: #0a4128;
+      --felt-edge: #042114;
+      --gold-bright: #fde68a;
+      --gold-main: #eab308;
+      --gold-deep: #a16207;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      background-color: var(--felt-edge);
+      background-image:
+        radial-gradient(ellipse at 50% 38%, var(--felt-center) 0%, var(--felt-mid) 58%, var(--felt-edge) 100%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.013) 0px, rgba(255,255,255,0.013) 2px, transparent 2px, transparent 5px);
+    }
+
+    .font-display {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Bar atas bernuansa meja kayu & aksen emas */
+    .table-rail {
+      background: linear-gradient(180deg, #3c2115 0%, #22110a 100%);
+      border-bottom: 2px solid rgba(234, 179, 8, 0.5);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    /* ==================== DESAIN KARTU REMI ==================== */
+    .playing-card {
+      position: relative;
+      width: 64px;
+      height: 94px;
+      border-radius: 10px;
+      background: linear-gradient(160deg, #ffffff 0%, #f8fafc 72%, #e9eef5 100%);
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.15s ease;
+      cursor: grab;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 4px 5px;
+      /* WAJIB: mencegah layar HP ikut scroll saat menggeser kartu */
+      touch-action: none;
+    }
+
+    @media (min-width: 640px) {
+      .playing-card {
+        width: 76px;
+        height: 112px;
+        border-radius: 11px;
+        padding: 5px 6px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .playing-card {
+        width: 82px;
+        height: 120px;
+      }
+    }
+
+    @media (hover: hover) {
+      .playing-card:hover:not(.dragging-source) {
+        transform: translateY(-6px);
+        box-shadow: 0 10px 18px rgba(0, 0, 0, 0.45);
+        z-index: 20;
+      }
+    }
+
+    /* Kartu yang sedang dipegang (Single Selection Strict) */
+    .playing-card.selected {
+      transform: translateY(-16px) scale(1.03) !important;
+      border: 2.5px solid #facc15 !important;
+      box-shadow: 0 14px 26px rgba(0, 0, 0, 0.58), 0 0 16px rgba(250, 204, 21, 0.85) !important;
+      z-index: 30 !important;
+    }
+
+    /* Bayangan kartu asal ketika sedang di-drag */
+    .playing-card.dragging-source {
+      opacity: 0.22 !important;
+      transform: scale(0.95) !important;
+      border: 2px dashed #fde047 !important;
+      box-shadow: none !important;
+    }
+
+    /* Animasi kartu baru masuk ke tangan */
+    .playing-card.newly-drawn {
+      animation: cardPopIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes cardPopIn {
+      0% { transform: scale(0.75) translateY(-20px); opacity: 0.35; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    /* Kartu Joker Badut (opsional) */
+    .playing-card.joker-card {
+      background: linear-gradient(155deg, #311068 0%, #581c87 52%, #1e1b4b 100%);
+      border: 1.5px solid #facc15;
+      color: #fde68a;
+    }
+
+    .card-red { color: #dc2626; }
+    .card-black { color: #0f172a; }
+
+    /* Overlap kartu di dalam grup */
+    .group-cards-row .playing-card:not(:first-child) {
+      margin-left: -20px;
+    }
+
+    @media (min-width: 640px) {
+      .group-cards-row .playing-card:not(:first-child) {
+        margin-left: -18px;
+      }
+    }
+
+    /* Kartu melayang (floating ghost) mengikuti jari/kursor */
+    .drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      margin: 0 !important;
+      transform: rotate(3deg) scale(1.08) !important;
+      border: 2.5px solid #facc15 !important;
+      box-shadow: 0 22px 42px rgba(0, 0, 0, 0.68), 0 0 20px rgba(250, 204, 21, 0.7) !important;
+      transition: none !important;
+      cursor: grabbing;
+    }
+
+    /* Garis vertikal bercahaya penanda posisi drop persis */
+    #drop-insertion-line {
+      position: fixed;
+      z-index: 9990;
+      width: 5px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 50%, #34d399 100%);
+      box-shadow: 0 0 12px 3px rgba(250, 204, 21, 0.9), 0 0 24px rgba(52, 211, 153, 0.65);
+      pointer-events: none;
+      display: none;
+      transition: left 0.06s linear, top 0.06s linear, height 0.06s linear;
+    }
+
+    #drop-insertion-line::before,
+    #drop-insertion-line::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #fef08a;
+      box-shadow: 0 0 8px #facc15;
+    }
+    #drop-insertion-line::before { top: -5px; }
+    #drop-insertion-line::after { bottom: -5px; }
+
+    /* Punggung kartu */
+    .card-back {
+      background-color: #991b1b;
+      background-image:
+        repeating-linear-gradient(45deg, rgba(254, 240, 138, 0.17) 0px, rgba(254, 240, 138, 0.17) 3px, transparent 3px, transparent 9px),
+        repeating-linear-gradient(-45deg, rgba(254, 240, 138, 0.17) 0px, rgba(254, 240, 138, 0.17) 3px, transparent 3px, transparent 9px);
+      border: 2.5px solid #f8fafc;
+      box-shadow: inset 0 0 0 2px #d97706, 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .bot-card-back {
+      width: 28px;
+      height: 42px;
+      border-radius: 6px;
+      margin-left: -14px;
+    }
+
+    @media (min-width: 640px) {
+      .bot-card-back {
+        width: 34px;
+        height: 50px;
+        margin-left: -16px;
+      }
+    }
+
+    .bot-card-back:first-child { margin-left: 0; }
+
+    /* Kartu mini untuk modal panduan, riwayat & akhir ronde */
+    .mini-card {
+      width: 44px;
+      height: 62px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 3px 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+
+    .mini-card.joker-mini {
+      background: linear-gradient(155deg, #311068 0%, #581c87 100%);
+      border-color: #facc15;
+      color: #fde68a;
+    }
+
+    /* Pod grup kartu */
+    .group-pod {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 8px 10px 10px 10px;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .group-pod.drop-active {
+      border-color: #facc15 !important;
+      background: rgba(250, 204, 21, 0.14) !important;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.35);
+    }
+
+    /* Zona drop "+ Grup Baru" */
+    .new-group-dropzone {
+      min-width: 86px;
+      min-height: 118px;
+      border-radius: 14px;
+      border: 2px dashed rgba(253, 224, 71, 0.45);
+      background: rgba(0, 0, 0, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      text-align: center;
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+
+    .new-group-dropzone.drop-active {
+      border-style: solid;
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.22);
+      transform: scale(1.04);
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
+    }
+
+    /* Slot Tutup / Finish */
+    .finish-slot {
+      width: 76px;
+      height: 108px;
+      border-radius: 12px;
+      border: 2px dashed rgba(250, 204, 21, 0.65);
+      background: rgba(0, 0, 0, 0.28);
+      transition: all 0.18s ease;
+    }
+
+    @media (min-width: 640px) {
+      .finish-slot {
+        width: 88px;
+        height: 120px;
+      }
+    }
+
+    .finish-slot.drop-active,
+    .discard-drop-active {
+      border: 2.5px solid #34d399 !important;
+      background: rgba(16, 185, 129, 0.28) !important;
+      box-shadow: 0 0 22px rgba(52, 211, 153, 0.7) !important;
+      transform: scale(1.05);
+    }
+
+    /* Animasi glow interaktif */
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75), 0 6px 16px rgba(0,0,0,0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0), 0 6px 22px rgba(250, 204, 21, 0.55); }
+    }
+
+    @keyframes pulseEmerald {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.8), 0 4px 16px rgba(16, 185, 129, 0.5); }
+      50% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0), 0 4px 24px rgba(52, 211, 153, 0.85); }
+    }
+
+    .draw-highlight {
+      animation: pulseGold 1.5s infinite;
+      border-color: #facc15 !important;
+      cursor: pointer;
+    }
+
+    .declare-ready-glow {
+      animation: pulseEmerald 1.35s infinite;
+      border-style: solid !important;
+      border-color: #34d399 !important;
+      background: rgba(16, 185, 129, 0.25) !important;
+    }
+
+    /* Toast notifikasi */
+    .toast-item {
+      animation: toastSlide 0.24s ease-out;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(-12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Scrollbar halus */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(0,0,0,0.25); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(250, 204, 21, 0.45); border-radius: 8px; }
+  </style>
+</head>
+
+<body class="flex flex-col justify-between min-h-screen">
+
+  <!-- Garis Indikator Drop Persis (Fixed) -->
+  <div id="drop-insertion-line"></div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 w-full max-w-md px-3 pointer-events-none"></div>
+
+  <!-- ==================== HEADER ATAS ==================== -->
+  <header class="table-rail sticky top-0 z-40 px-3 py-2 sm:px-5 sm:py-2.5">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Identitas Game -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 flex items-center justify-center shadow-lg border border-amber-100/70 shrink-0">
+          <span class="text-slate-950 font-black text-lg leading-none">♠</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-display text-base sm:text-lg font-extrabold text-amber-300 tracking-wide leading-tight">
+              Remi 3 &amp; 4 Dasar
+            </h1>
+            <span class="text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-500/40">
+              KQJ–AS (Tanpa 10)
+            </span>
+          </div>
+          <p class="text-[11px] text-amber-100/70 hidden sm:block">
+            4 Dasar Wajib Murni • Min. 1 Tiga Dasar Murni • Geser Kartu Bebas
+          </p>
+        </div>
+      </div>
+
+      <!-- Papan Skor Ringkas & Tombol Menu -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-2 bg-black/45 border border-amber-500/35 rounded-xl px-2.5 py-1 text-[11px] sm:text-xs">
+          <span class="text-amber-300 font-extrabold" id="hdr-round">Ronde 1</span>
+          <span class="text-white/25">|</span>
+          <span class="text-emerald-300 font-semibold" title="Menang Ronde (Poin Mati)">
+            Anda: <b id="hdr-player-wins" class="text-white">0</b>W
+            <span class="text-slate-400">(<span id="hdr-player-pts">0</span>pt)</span>
+          </span>
+          <span class="text-white/25">vs</span>
+          <span class="text-rose-300 font-semibold" title="Menang Ronde (Poin Mati)">
+            Bot: <b id="hdr-bot-wins" class="text-white">0</b>W
+            <span class="text-slate-400">(<span id="hdr-bot-pts">0</span>pt)</span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-rules" title="Panduan & Aturan Main"
+            class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-amber-200 border border-white/15 text-xs font-bold transition flex items-center gap-1">
+            <span>?</span><span class="hidden md:inline">Panduan</span>
+          </button>
+          <button id="btn-settings" title="Pengaturan Game"
+            class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-slate-100 border border-white/15 text-xs font-bold transition flex items-center gap-1">
+            <span>⚙</span><span class="hidden md:inline">Pengaturan</span>
+          </button>
+          <button id="btn-new-round" title="Mulai Ronde Baru"
+            class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 active:scale-95 text-amber-200 border border-amber-400/40 text-xs font-bold transition flex items-center gap-1">
+            <span>↻</span><span class="hidden md:inline">Ronde Baru</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== AREA UTAMA MEJA PERMAINAN ==================== -->
+  <main class="flex-1 flex flex-col justify-between max-w-6xl w-full mx-auto px-2 sm:px-4 py-2 sm:py-3 gap-2 sm:gap-3">
+
+    <!-- 1. AREA LAWAN (BOT AI) -->
+    <section class="flex flex-col sm:flex-row items-center justify-between gap-2 bg-black/28 border border-white/12 rounded-2xl px-3.5 py-2">
+      <div class="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-start">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 border-2 border-amber-400/60 flex items-center justify-center shadow-md relative shrink-0">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="4" y="7" width="16" height="12" rx="3"></rect>
+              <path d="M9 12h.01M15 12h.01M9 16h6M12 7V4M10 4h4"></path>
+            </svg>
+            <span id="bot-turn-dot" class="hidden absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-400 ring-2 ring-slate-900 animate-ping"></span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-xs sm:text-sm text-white">Bot Remi AI</span>
+              <span id="bot-card-count" class="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-200">13 Kartu</span>
+            </div>
+            <div id="bot-action-text" class="text-[11px] sm:text-xs text-emerald-200/90 font-medium">
+              Menunggu giliran...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Punggung Kartu Bot -->
+      <div id="bot-cards-row" class="flex items-center justify-center py-0.5 overflow-hidden max-w-full"></div>
+    </section>
+
+    <!-- 2. AREA TENGAH MEJA (DEK SISA, BUANGAN, SLOT TUTUP) -->
+    <section class="flex-1 flex flex-col items-center justify-center py-1">
+      <!-- Banner Status Giliran -->
+      <div id="turn-banner" class="mb-3 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide shadow-md border flex items-center gap-2 text-center">
+        <span id="turn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+        <span id="turn-text">Giliran Anda: Pilih 1 kartu untuk dibuang</span>
+      </div>
+
+      <!-- 3 Zona Tengah -->
+      <div class="flex items-center justify-center gap-5 sm:gap-10 md:gap-14 flex-wrap">
+
+        <!-- ZONA A: DEK SISA (TERTUTUP) -->
+        <div class="flex flex-col items-center gap-1.5">
+          <button id="closed-deck-btn"
+            class="relative w-[74px] h-[106px] sm:w-[84px] sm:h-[118px] rounded-xl card-back flex flex-col items-center justify-center transition-transform active:scale-95 focus:outline-none">
+            <div class="bg-slate-950/85 border border-amber-400/70 rounded-lg px-2 py-1 text-center shadow">
+              <div class="text-[9px] uppercase tracking-wider text-amber-300 font-bold">Dek Sisa</div>
+              <div id="deck-count-badge" class="text-base sm:text-lg font-black text-white leading-tight">25</div>
+            </div>
+            <span id="deck-draw-tag" class="hidden absolute -bottom-2.5 bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full shadow-md whitespace-nowrap">
+              TAP AMBIL
+            </span>
+          </button>
+          <span class="text-[11px] sm:text-xs font-semibold text-emerald-100/80 mt-0.5">Tumpukan Sisa</span>
+        </div>
+
+        <!-- ZONA B: TUMPUKAN BUANGAN (TERBUKA) -->
+        <div class="flex flex-col items-center gap-1.5">
+          <div id="discard-pile-zone"
+            class="relative w-[74px] h-[106px] sm:w-[84px] sm:h-[118px] rounded-xl border-2 border-dashed border-white/25 bg-black/25 flex items-center justify-center transition-all">
+          </div>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span class="text-[11px] sm:text-xs font-semibold text-emerald-100/80">Buangan</span>
+            <button id="btn-discard-history"
+              class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 transition">
+              Riwayat (<span id="discard-count">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- ZONA C: SLOT TUTUP & MENANG (FINISH) -->
+        <div class="flex flex-col items-center gap-1.5">
+          <button id="finish-slot-btn"
+            class="finish-slot flex flex-col items-center justify-center p-2 text-center hover:bg-amber-500/15 active:scale-95 focus:outline-none">
+            <span class="text-xl sm:text-2xl mb-0.5">🏆</span>
+            <span class="text-[10px] sm:text-[11px] font-extrabold text-amber-300 tracking-wider leading-tight">TUTUP</span>
+            <span class="text-[9px] sm:text-[10px] text-amber-100/80 leading-tight mt-0.5">Taruh Kartu ke-14</span>
+          </button>
+          <span class="text-[11px] sm:text-xs font-semibold text-amber-200/85 mt-0.5">Slot Menang</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 3. AREA TANGAN PEMAIN (BAWAH) -->
+    <section class="bg-black/32 border border-amber-400/30 rounded-2xl p-2.5 sm:p-3.5 shadow-2xl">
+
+      <!-- Bar Indikator Checklist Syarat Menang Real-Time -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold">
+          <span id="chk-pure4" class="px-2.5 py-1 rounded-full bg-slate-900/90 text-rose-300 border border-rose-500/40">
+            ○ 4 Dasar Murni (0/1)
+          </span>
+          <span id="chk-pure3" class="px-2.5 py-1 rounded-full bg-slate-900/90 text-rose-300 border border-rose-500/40">
+            ○ 3 Dasar Murni (0/1+)
+          </span>
+          <span id="chk-total3" class="px-2.5 py-1 rounded-full bg-slate-900/90 text-rose-300 border border-rose-500/40">
+            ○ Total 3 Dasar (0/3)
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 text-[11px] sm:text-xs">
+          <span class="text-slate-300">Tangan: <b id="player-card-count" class="text-white">14</b> kartu</span>
+          <span id="deadwood-badge" class="px-2.5 py-1 rounded-full bg-slate-900/95 border border-amber-400/40 text-amber-300 font-extrabold">
+            Kartu Mati: 0 pt
+          </span>
+        </div>
+      </div>
+
+      <!-- Kontainer Grup Kartu Pemain + Zona "+ Grup Baru" -->
+      <div id="player-groups-container" class="flex flex-wrap items-end justify-center gap-2.5 sm:gap-3.5 min-h-[144px] sm:min-h-[164px] pt-2 pb-1">
+        <!-- Diisi via JS -->
+      </div>
+
+      <!-- Dock Tombol Aksi Cepat -->
+      <div class="mt-3 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <!-- Kiri: Kontrol Kartu Manual & Auto-Sort -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-move-left" disabled title="Geser Kartu Terpilih ke Kiri"
+            class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed active:scale-95 text-white text-xs font-bold border border-white/15 transition flex items-center gap-1">
+            <span>◀</span><span class="hidden sm:inline">Geser Kiri</span>
+          </button>
+
+          <button id="btn-move-right" disabled title="Geser Kartu Terpilih ke Kanan"
+            class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed active:scale-95 text-white text-xs font-bold border border-white/15 transition flex items-center gap-1">
+            <span class="hidden sm:inline">Geser Kanan</span><span>▶</span>
+          </button>
+
+          <button id="btn-new-group" disabled title="Pisahkan Kartu Terpilih jadi Grup Baru"
+            class="px-3 py-2 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-700 hover:from-indigo-400 hover:to-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed active:scale-95 text-white text-xs font-bold shadow border border-indigo-300/30 transition">
+            + Grup Baru
+          </button>
+
+          <button id="btn-auto-sort" title="Rapikan Kartu Otomatis (Opsional)"
+            class="px-3 py-2 rounded-xl bg-gradient-to-b from-sky-500 to-sky-700 hover:from-sky-400 hover:to-sky-600 active:scale-95 text-white text-xs font-bold shadow border border-sky-300/30 transition">
+            ✨ Auto-Sort
+          </button>
+        </div>
+
+        <!-- Kanan: Buang & Tutup Menang -->
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btn-discard" disabled
+            class="px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 disabled:opacity-35 disabled:cursor-not-allowed active:scale-95 text-slate-950 text-xs sm:text-sm font-extrabold shadow border border-amber-200/70 transition flex items-center gap-1">
+            <span>↓</span><span>Buang Kartu</span>
+          </button>
+
+          <button id="btn-declare" disabled
+            class="px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 disabled:opacity-35 disabled:cursor-not-allowed active:scale-95 text-white text-xs sm:text-sm font-extrabold shadow border border-emerald-300/50 transition flex items-center gap-1">
+            <span>🏆</span><span>Tutup &amp; Menang</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bar Info Aturan Aktif & Petunjuk Singkat -->
+      <div class="mt-2 text-[11px] text-emerald-100/70 flex flex-wrap items-center justify-between gap-1">
+        <span>👆 <b>Tap</b> 1 kartu untuk pegang/ganti • <b>Tahan &amp; Geser</b> bebas ke posisi mana saja, ke grup baru, atau langsung ke Buangan.</span>
+        <span id="active-rules-indicator" class="text-amber-300/95 font-semibold">Dek 52 • Set: ON • Beda Simbol: ON</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL PANDUAN SINGKAT ==================== -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-amber-400/45 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-slate-950 border-b border-white/10">
+        <h2 class="font-display text-lg sm:text-xl font-bold text-amber-300">Panduan Remi 3 Dasar &amp; 4 Dasar</h2>
+        <button class="modal-close text-slate-400 hover:text-white text-xl font-bold px-2" data-target="modal-rules">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-200 leading-relaxed">
+        <!-- Jalur Terpisah -->
+        <div class="bg-emerald-950/65 border border-emerald-500/40 rounded-xl p-3.5">
+          <h3 class="font-extrabold text-emerald-300 text-sm sm:text-base mb-1">1. Dua Jalur Kartu Terpisah (KQJ–AS Tanpa 10)</h3>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><b>Jalur Angka:</b> <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">2 - 3 - 4 - 5 - 6 - 7 - 8 - 9 - 10</code></li>
+            <li><b>Jalur Gambar + As:</b> <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">J - Q - K - A</code></li>
+          </ul>
+          <p class="mt-2 text-rose-300 font-bold">
+            ⛔ DILARANG mencampur jalur: 10–J–Q, 10–J–Q–K, A–2–3, dan K–A–2 otomatis ditolak!
+          </p>
+        </div>
+
+        <!-- Syarat Menang 13 Kartu -->
+        <div class="bg-slate-800/75 border border-amber-400/35 rounded-xl p-3.5">
+          <h3 class="font-extrabold text-amber-300 text-sm sm:text-base mb-1.5">2. Syarat Menang (Formasi 4 + 3 + 3 + 3 = 13 Kartu)</h3>
+          <ol class="list-decimal pl-5 space-y-1.5">
+            <li><b>1 Grup 4 Dasar WAJIB MURNI:</b> 4 kartu berurutan, simbol sama, tanpa Joker. Contoh: <b>2♣ 3♣ 4♣ 5♣</b>, <b>7♥ 8♥ 9♥ 10♥</b>, atau <b>J♠ Q♠ K♠ A♠</b>.</li>
+            <li><b>Minimal 1 Grup 3 Dasar WAJIB MURNI:</b> 3 kartu berurutan, simbol sama, tanpa Joker. Contoh: <b>6♦ 7♦ 8♦</b>, <b>J♣ Q♣ K♣</b>, atau <b>Q♥ K♥ A♥</b>. <i>(Jika tidak ada 3 Dasar Murni, belum bisa menang meski 4 Dasar sudah murni!)</i></li>
+            <li><b>2 Grup 3 Dasar Sisanya:</b> Boleh Murni lagi atau <b>Tidak Murni</b> (Set/Tris angka sama beda simbol seperti <b>7♠ 7♥ 7♦</b>, Urutan beda simbol seperti <b>4♠ 5♥ 6♦</b>, atau memakai Joker jika diaktifkan di Pengaturan).</li>
+            <li><b>Kartu ke-14</b> ditaruh ke <b>Slot Tutup / Menang</b> sebagai penutup ronde.</li>
+          </ol>
+        </div>
+
+        <!-- Contoh Visual -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-slate-800/60 border border-emerald-500/35 rounded-xl p-3 space-y-2">
+            <div class="text-emerald-400 font-extrabold text-xs uppercase">✓ Contoh Sah</div>
+            <div>
+              <div class="text-[11px] text-emerald-200 font-semibold mb-1">4 Dasar Murni (KQJ + AS):</div>
+              <div class="flex gap-1" id="vis-pure4-face"></div>
+            </div>
+            <div>
+              <div class="text-[11px] text-emerald-200 font-semibold mb-1">3 Dasar Murni (Angka):</div>
+              <div class="flex gap-1" id="vis-pure3-num"></div>
+            </div>
+            <div>
+              <div class="text-[11px] text-sky-300 font-semibold mb-1">3 Dasar Tidak Murni (Set / Beda Simbol):</div>
+              <div class="flex gap-1" id="vis-impure3-mix"></div>
+            </div>
+          </div>
+
+          <div class="bg-slate-800/60 border border-rose-500/35 rounded-xl p-3 space-y-2">
+            <div class="text-rose-400 font-extrabold text-xs uppercase">✕ Contoh Ditolak</div>
+            <div>
+              <div class="text-[11px] text-rose-200 font-semibold mb-1">10 nyambung ke J-Q-K (Lintas Jalur!):</div>
+              <div class="flex gap-1" id="vis-bad-10j"></div>
+            </div>
+            <div>
+              <div class="text-[11px] text-rose-200 font-semibold mb-1">As nyambung ke 2-3 (Lintas Jalur!):</div>
+              <div class="flex gap-1" id="vis-bad-a23"></div>
+            </div>
+            <div>
+              <div class="text-[11px] text-rose-200 font-semibold mb-1">4 Dasar beda simbol (4 Dasar Wajib Murni!):</div>
+              <div class="flex gap-1" id="vis-bad-4mix"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cara Kontrol -->
+        <div class="bg-slate-800/60 border border-white/10 rounded-xl p-3">
+          <h3 class="font-bold text-sky-300 mb-1">3. Cara Mengatur Kartu</h3>
+          <ul class="list-disc pl-5 space-y-1 text-xs">
+            <li><b>Pegang 1 Kartu:</b> Tap kartu untuk memilihnya. Tap kartu lain langsung melepas kartu lama dan memegang kartu baru.</li>
+            <li><b>Geser Bebas (Drag &amp; Drop):</b> Sentuh &amp; seret kartu ke sela-sela kartu mana pun hingga muncul garis cahaya kuning, lalu lepas. Bisa juga seret langsung ke <b>+ Grup Baru</b>, <b>Buangan</b>, atau <b>Slot Tutup</b>.</li>
+            <li><b>Aturan Anti-Stall:</b> Kartu yang baru saja diambil dari Tumpukan Buangan tidak boleh langsung dibuang balik di giliran yang sama.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-950 border-t border-white/10 flex justify-end">
+        <button class="modal-close px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition" data-target="modal-rules">
+          Mengerti, Lanjut Main!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PENGATURAN ==================== -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-amber-400/45 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-slate-950 border-b border-white/10">
+        <h2 class="font-display text-lg font-bold text-amber-300">Pengaturan Aturan Main</h2>
+        <button class="modal-close text-slate-400 hover:text-white text-xl font-bold px-2" data-target="modal-settings">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-3 text-sm">
+        <!-- Toggle 2 Kartu Joker Badut -->
+        <label class="flex items-start justify-between gap-3 cursor-pointer p-3 rounded-xl bg-slate-800/75 border border-white/10 hover:border-amber-400/40 transition">
+          <div>
+            <div class="font-bold text-white">2 Kartu Joker Badut</div>
+            <div class="text-xs text-slate-400 mt-0.5">
+              Default <b>OFF</b> (52 kartu standar). Jika ON, menambah 2 kartu Joker badut (54 kartu) untuk menambal grup 3 Dasar Tidak Murni. <i>(Berlaku mulai ronde baru)</i>
+            </div>
+          </div>
+          <input type="checkbox" id="opt-jokers" class="w-5 h-5 mt-0.5 accent-amber-400 shrink-0" />
+        </label>
+
+        <!-- Toggle Set/Tris -->
+        <label class="flex items-start justify-between gap-3 cursor-pointer p-3 rounded-xl bg-slate-800/75 border border-white/10 hover:border-amber-400/40 transition">
+          <div>
+            <div class="font-bold text-white">Tidak Murni: Set / Tris</div>
+            <div class="text-xs text-slate-400 mt-0.5">
+              Angka sama beda simbol untuk grup 3 Dasar Tidak Murni (contoh: <b>7♠ 7♥ 7♦</b>).
+            </div>
+          </div>
+          <input type="checkbox" id="opt-sets" class="w-5 h-5 mt-0.5 accent-emerald-400 shrink-0" checked />
+        </label>
+
+        <!-- Toggle Urutan Beda Simbol -->
+        <label class="flex items-start justify-between gap-3 cursor-pointer p-3 rounded-xl bg-slate-800/75 border border-white/10 hover:border-amber-400/40 transition">
+          <div>
+            <div class="font-bold text-white">Tidak Murni: Urutan Beda Simbol</div>
+            <div class="text-xs text-slate-400 mt-0.5">
+              Angka berurutan dalam satu jalur tapi simbol berbeda untuk 3 Dasar Tidak Murni (contoh: <b>4♠ 5♥ 6♦</b> atau <b>J♠ Q♥ K♦</b>).
+            </div>
+          </div>
+          <input type="checkbox" id="opt-mixed-seq" class="w-5 h-5 mt-0.5 accent-sky-400 shrink-0" checked />
+        </label>
+
+        <!-- Toggle Suara -->
+        <label class="flex items-start justify-between gap-3 cursor-pointer p-3 rounded-xl bg-slate-800/75 border border-white/10 hover:border-amber-400/40 transition">
+          <div>
+            <div class="font-bold text-white">Efek Suara Kartu</div>
+            <div class="text-xs text-slate-400 mt-0.5">
+              Suara halus saat memilih, menggeser, mengambil, dan membuang kartu.
+            </div>
+          </div>
+          <input type="checkbox" id="opt-sound" class="w-5 h-5 mt-0.5 accent-indigo-400 shrink-0" checked />
+        </label>
+
+        <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <button id="btn-reset-match"
+            class="px-3.5 py-2 rounded-xl bg-rose-900/65 hover:bg-rose-800 text-rose-200 border border-rose-500/40 text-xs font-bold transition">
+            Reset Skor &amp; Ronde 1
+          </button>
+          <button class="modal-close px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition" data-target="modal-settings">
+            Simpan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL RIWAYAT BUANGAN ==================== -->
+  <div id="modal-history" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-amber-400/45 rounded-2xl max-w-lg w-full max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-slate-950 border-b border-white/10">
+        <h2 class="font-display text-lg font-bold text-amber-300">Riwayat Tumpukan Buangan</h2>
+        <button class="modal-close text-slate-400 hover:text-white text-xl font-bold px-2" data-target="modal-history">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto">
+        <p class="text-xs text-slate-400 mb-3">Urutan dari kartu terbaru (paling kiri) ke yang paling lama dibuang:</p>
+        <div id="history-cards-grid" class="flex flex-wrap gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL INFO BELUM VALID TUTUP ==================== -->
+  <div id="modal-invalid-declare" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border-2 border-rose-500/60 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-rose-950/75 border-b border-rose-500/30 flex items-center gap-2">
+        <span class="text-xl">⚠️</span>
+        <h2 class="font-bold text-base text-rose-200">Belum Memenuhi Syarat Menang!</h2>
+      </div>
+      <div class="p-5 space-y-3 text-xs sm:text-sm text-slate-200">
+        <p class="text-slate-300">
+          Jika kartu <b id="invalid-finish-card-label" class="text-amber-300"></b> dijadikan kartu penutup, 13 kartu sisamu masih belum memenuhi syarat formasi <b>4 + 3 + 3 + 3</b>:
+        </p>
+        <ul id="invalid-declare-reasons" class="list-disc pl-5 space-y-1 text-rose-300 font-medium bg-black/35 p-3 rounded-xl border border-rose-500/25">
+        </ul>
+        <p class="text-xs text-slate-400">
+          Atur kembali susunan kartumu hingga ketiga checklist hijau (<b>4 Dasar Murni</b>, <b>Min. 1 Tiga Dasar Murni</b>, dan <b>Total 3 Dasar</b>).
+        </p>
+      </div>
+      <div class="px-5 py-3 bg-slate-950 border-t border-white/10 flex justify-end">
+        <button class="modal-close px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm transition" data-target="modal-invalid-declare">
+          Oke, Perbaiki Susunan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL AKHIR RONDE ==================== -->
+  <div id="modal-round-end" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border-2 border-amber-400/55 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div id="round-end-header" class="px-5 py-4 bg-gradient-to-r from-emerald-900 to-teal-900 border-b border-white/15 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="round-end-title" class="font-display text-xl sm:text-2xl font-extrabold text-amber-300">Anda Menang Ronde 1!</h2>
+          <p id="round-end-subtitle" class="text-xs sm:text-sm text-emerald-100/90 mt-0.5"></p>
+        </div>
+        <div class="text-3xl sm:text-4xl shrink-0" id="round-end-emoji">🏆</div>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <!-- Papan Skor Kemenangan Ronde + Poin Kartu Mati -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-800/85 border border-emerald-500/35 rounded-xl p-3 text-center">
+            <div class="text-xs text-emerald-300 font-bold uppercase tracking-wider">Anda</div>
+            <div class="mt-1 flex items-baseline justify-center gap-1.5">
+              <span id="end-player-wins" class="text-2xl font-black text-white">1</span>
+              <span class="text-xs text-slate-400 font-semibold">Menang Ronde</span>
+            </div>
+            <div class="text-xs text-slate-300 mt-1">
+              Kartu Mati Ronde Ini: <b id="end-player-round-pts" class="text-emerald-400">+0 pt</b>
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Total Poin Mati: <b id="end-player-total-pts" class="text-slate-200">0 pt</b>
+            </div>
+          </div>
+
+          <div class="bg-slate-800/85 border border-rose-500/35 rounded-xl p-3 text-center">
+            <div class="text-xs text-rose-300 font-bold uppercase tracking-wider">Bot Remi AI</div>
+            <div class="mt-1 flex items-baseline justify-center gap-1.5">
+              <span id="end-bot-wins" class="text-2xl font-black text-white">0</span>
+              <span class="text-xs text-slate-400 font-semibold">Menang Ronde</span>
+            </div>
+            <div class="text-xs text-slate-300 mt-1">
+              Kartu Mati Ronde Ini: <b id="end-bot-round-pts" class="text-rose-400">+40 pt</b>
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Total Poin Mati: <b id="end-bot-total-pts" class="text-slate-200">40 pt</b>
+            </div>
+          </div>
+        </div>
+
+        <!-- Susunan Kartu Terbuka Pemain -->
+        <div class="bg-black/35 border border-white/10 rounded-xl p-3">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300 mb-2 flex flex-wrap items-center justify-between gap-1">
+            <span>Susunan Kartu Anda (13 Kartu)</span>
+            <span id="end-player-note" class="text-[11px] font-semibold text-slate-300 normal-case"></span>
+          </div>
+          <div id="end-player-groups" class="flex flex-wrap gap-2.5"></div>
+        </div>
+
+        <!-- Susunan Kartu Terbuka Bot -->
+        <div class="bg-black/35 border border-white/10 rounded-xl p-3">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-2 flex flex-wrap items-center justify-between gap-1">
+            <span>Susunan Kartu Bot Remi AI (13 Kartu)</span>
+            <span id="end-bot-note" class="text-[11px] font-semibold text-slate-300 normal-case"></span>
+          </div>
+          <div id="end-bot-groups" class="flex flex-wrap gap-2.5"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-950 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <button id="btn-end-reset"
+          class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs sm:text-sm font-bold transition">
+          Reset Pertandingan
+        </button>
+        <button id="btn-next-round"
+          class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-sm shadow-lg transition">
+          Ronde Berikutnya →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MESIN PERMAINAN LENGKAP ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * REMI INDONESIA: 3 DASAR & 4 DASAR (JALUR KQJ-AS TANPA 10)
+     * - Strict Single Selection: selectedCardId = null (bukan array/Set)
+     * - Pointer Events Drag-and-Drop (Mouse & Touchscreen HP, touch-action: none)
+     * - Validasi Ketat: 1 Grup 4 Dasar Murni + Min 1 Grup 3 Dasar Murni + 2 Grup 3 Dasar
+     * ============================================================================
+     */
+
+    // --- 1. KONSTANTA KARTU & JALUR TERPISAH ---
+    const SUITS = ['S', 'H', 'C', 'D'];
+    const SUIT_META = {
+      S: { symbol: '♠', name: 'Sekop', color: 'card-black' },
+      H: { symbol: '♥', name: 'Hati', color: 'card-red' },
+      C: { symbol: '♣', name: 'Keriting', color: 'card-black' },
+      D: { symbol: '♦', name: 'Ketupat', color: 'card-red' },
+      JOKER: { symbol: '★', name: 'Joker', color: 'text-amber-300' }
+    };
+
+    const RANK_LABELS = {
+      0: 'JOKER',
+      2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10',
+      11: 'J', 12: 'Q', 13: 'K', 14: 'A'
+    };
+
+    // Dua jalur urutan yang DILARANG keras dicampur:
+    const TRACK_NUM = { name: 'NUM', min: 2, max: 10 };
+    const TRACK_FACE = { name: 'FACE', min: 11, max: 14 };
+
+    function getTrack(rank) {
+      if (rank >= 2 && rank <= 10) return TRACK_NUM;
+      if (rank >= 11 && rank <= 14) return TRACK_FACE;
+      return null;
+    }
+
+    // --- 2. EFEK SUARA SINTETIS (WEB AUDIO API) ---
+    const SoundFX = (() => {
+      let ctx = null;
+      function getCtx() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      function tone(freq, dur, type = 'triangle', vol = 0.06, endFreq = null) {
+        if (!GameState.settings.sound) return;
+        try {
+          const ac = getCtx();
+          if (!ac) return;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ac.currentTime);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, ac.currentTime + dur);
+          gain.gain.setValueAtTime(vol, ac.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start();
+          osc.stop(ac.currentTime + dur);
+        } catch (_) {}
+      }
+
+      return {
+        tap: () => tone(520, 0.055, 'sine', 0.045, 650),
+        drop: () => tone(380, 0.075, 'triangle', 0.06, 480),
+        draw: () => tone(320, 0.1, 'triangle', 0.07, 520),
+        discard: () => tone(430, 0.1, 'triangle', 0.07, 230),
+        sort: () => {
+          tone(420, 0.06, 'sine', 0.05);
+          setTimeout(() => tone(580, 0.08, 'sine', 0.055), 55);
+        },
+        error: () => tone(185, 0.16, 'sawtooth', 0.055, 130),
+        win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle', 0.08), i * 90)),
+        lose: () => [330, 280, 210].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'sine', 0.07), i * 115))
+      };
+    })();
+
+    // --- 3. STATE UTAMA GAME (STRICT SINGLE SELECTION) ---
+    const GameState = {
+      round: 1,
+      wins: { player: 0, bot: 0 },
+      totalDeadwood: { player: 0, bot: 0 },
+      settings: {
+        useJokers: false,          // Default: OFF (52 kartu standar)
+        allowSets: true,           // Default: ON (7♠ 7♥ 7♦)
+        allowMixedSuitSeq: true,   // Default: ON (4♠ 5♥ 6♦)
+        sound: true
+      },
+      deck: [],
+      discardPile: [],
+      playerGroups: [],            // Array of Array<Card>
+      botCards: [],                // Array<Card>
+      // STRICT SINGLE SELECTION: variabel tunggal, BUKAN array/Set!
+      selectedCardId: null,
+      justTakenDiscardId: null,    // Cegah stall: kartu dari buangan tak boleh langsung dibuang balik
+      newlyDrawnCardId: null,
+      turn: 'player',              // 'player' | 'bot'
+      phase: 'discard',            // 'draw' | 'discard' | 'round_over'
+      botActionMsg: 'Menunggu giliran...',
+      botTimers: []
+    };
+
+    // State khusus Pointer Events Drag-and-Drop
+    const DragController = {
+      active: false,
+      isDragging: false,
+      pointerId: null,
+      cardId: null,
+      cardObj: null,
+      fromGroupIdx: -1,
+      fromCardIdx: -1,
+      sourceEl: null,
+      ghostEl: null,
+      startX: 0,
+      startY: 0,
+      offsetX: 0,
+      offsetY: 0,
+      // Target drop aktif saat drag
+      dropTarget: null // { kind: 'group'|'new-group'|'discard'|'finish', groupIdx?, insertIdx? }
+    };
+
+    // --- 4. HELPER KARTU & DEK ---
+    function getCardPoints(card) {
+      if (!card || card.isJoker) return 0;
+      return card.rank >= 11 ? 10 : card.rank; // J, Q, K, A = 10 pt; 2..10 = angkanya
+    }
+
+    function formatCardShort(card) {
+      if (!card) return '';
+      if (card.isJoker) return '🃏 Joker';
+      return `${RANK_LABELS[card.rank]}${SUIT_META[card.suit].symbol}`;
+    }
+
+    function createDeck(useJokers) {
+      const cards = [];
+      let uid = 1;
+      for (const suit of SUITS) {
+        for (let rank = 2; rank <= 14; rank++) {
+          cards.push({ id: `c-${suit}-${rank}-${uid++}`, suit, rank, isJoker: false });
+        }
+      }
+      if (useJokers) {
+        cards.push({ id: `c-JKR-1-${uid++}`, suit: 'JOKER', rank: 0, isJoker: true });
+        cards.push({ id: `c-JKR-2-${uid++}`, suit: 'JOKER', rank: 0, isJoker: true });
+      }
+      return shuffleArray(cards);
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function findCardLocation(cardId) {
+      for (let g = 0; g < GameState.playerGroups.length; g++) {
+        const idx = GameState.playerGroups[g].findIndex(c => c.id === cardId);
+        if (idx !== -1) return { groupIdx: g, cardIdx: idx, card: GameState.playerGroups[g][idx] };
+      }
+      return null;
+    }
+
+    function cleanupEmptyGroups() {
+      GameState.playerGroups = GameState.playerGroups.filter(g => g.length > 0);
+    }
+
+    // --- 5. MESIN VALIDASI KETAT (4 DASAR WAJIB MURNI + 3 DASAR) ---
+
+    /**
+     * Memvalidasi satu grup kartu sesuai aturan ketat:
+     * - 4 kartu: HANYA valid jika 4 DASAR MURNI (simbol sama, berurutan, satu jalur 2..10 atau J..A, tanpa Joker).
+     * - 3 kartu:
+     *   1) 3 DASAR MURNI (simbol sama, berurutan, satu jalur, tanpa Joker)
+     *   2) 3 DASAR TIDAK MURNI:
+     *      - Urutan simbol sama + Joker (jika Joker ada, tetap satu jalur)
+     *      - Set / Tris (angka sama beda simbol, jika allowSets ON)
+     *      - Urutan beda simbol dalam satu jalur (jika allowMixedSuitSeq ON)
+     * - Selain 3 atau 4 kartu: BELUM VALID.
+     */
+    function validateGroup(cards, settings = GameState.settings) {
+      const n = cards.length;
+      const pts = cards.reduce((s, c) => s + getCardPoints(c), 0);
+
+      if (n === 0) return { valid: false, type: 'EMPTY', label: '', reason: '', points: 0 };
+      if (n < 3) {
+        return { valid: false, type: 'INVALID', label: `✕ BELUM VALID (${pts} pt)`, reason: 'Minimal 3 kartu per grup', points: pts };
+      }
+      if (n > 4) {
+        return { valid: false, type: 'INVALID', label: `✕ BELUM VALID (${pts} pt)`, reason: 'Maksimal 4 kartu (formasi 4+3+3+3)', points: pts };
+      }
+
+      const jokers = cards.filter(c => c.isJoker);
+      const naturals = cards.filter(c => !c.isJoker);
+      const hasJoker = jokers.length > 0;
+
+      // Helper cek semua kartu natural berada di satu jalur yang sama (NUM 2..10 atau FACE J..A)
+      const allNum = naturals.every(c => c.rank >= TRACK_NUM.min && c.rank <= TRACK_NUM.max);
+      const allFace = naturals.every(c => c.rank >= TRACK_FACE.min && c.rank <= TRACK_FACE.max);
+      const sameTrack = naturals.length === 0 ? true : (allNum || allFace);
+
+      // Cek apakah ada pelanggaran lintas jalur (10 nyambung ke J-Q-K atau A nyambung ke 2-3)
+      const crossesTrack = naturals.length >= 2 && !sameTrack;
+      const hasAceAndLow = crossesTrack && naturals.some(c => c.rank === 14) && naturals.some(c => c.rank <= 4);
+      const hasTenAndFace = crossesTrack && naturals.some(c => c.rank >= 8 && c.rank <= 10) && naturals.some(c => c.rank >= 11 && c.rank <= 13);
+
+      // Helper cek apakah urutan natural murni berurutan tanpa loncat & tanpa duplikat
+      const natRanks = naturals.map(c => c.rank);
+      const uniqueRanks = new Set(natRanks).size === naturals.length;
+      const allSameSuit = naturals.length > 0 && naturals.every(c => c.suit === naturals[0].suit);
+
+      let isConsecutiveExact = false;
+      if (!hasJoker && uniqueRanks && sameTrack) {
+        const sorted = [...natRanks].sort((a, b) => a - b);
+        isConsecutiveExact = (sorted[sorted.length - 1] - sorted[0] === n - 1);
+      }
+
+      // ===== KASUS 4 KARTU (4 DASAR WAJIB MURNI!) =====
+      if (n === 4) {
+        if (!hasJoker && allSameSuit && isConsecutiveExact) {
+          return {
+            valid: true,
+            type: 'PURE_4',
+            size: 4,
+            label: '✓ 4 DASAR MURNI',
+            reason: '',
+            points: 0
+          };
+        }
+
+        // Berikan alasan penolakan yang spesifik dan jelas
+        let reason = '4 Dasar wajib Murni (4 kartu urut & simbol sama)';
+        if (hasJoker) {
+          reason = '4 Dasar wajib Murni tanpa Joker!';
+        } else if (crossesTrack) {
+          if (hasAceAndLow) reason = 'Ditolak: As tidak nyambung ke 2–3 (As khusus J-Q-K-A)';
+          else if (hasTenAndFace) reason = 'Ditolak: 10 tidak boleh nyambung ke J-Q-K!';
+          else reason = 'Ditolak: Jalur angka (2–10) & KQJ–AS tidak boleh dicampur!';
+        } else if (!allSameSuit && uniqueRanks && sameTrack) {
+          const sorted = [...natRanks].sort((a, b) => a - b);
+          if (sorted[3] - sorted[0] === 3) {
+            reason = '4 Dasar wajib simbol sama (harus Murni)!';
+          }
+        } else if (naturals.every(c => c.rank === naturals[0].rank)) {
+          reason = '4 Dasar tidak boleh Set — wajib urutan Murni!';
+        }
+
+        return {
+          valid: false,
+          type: 'INVALID',
+          label: `✕ BELUM VALID (${pts} pt)`,
+          reason,
+          points: pts
+        };
+      }
+
+      // ===== KASUS 3 KARTU (3 DASAR MURNI ATAU TIDAK MURNI) =====
+      // 1) Cek 3 DASAR MURNI (simbol sama, berurutan, satu jalur, tanpa Joker)
+      if (!hasJoker && allSameSuit && isConsecutiveExact) {
+        return {
+          valid: true,
+          type: 'PURE_3',
+          size: 3,
+          label: '✓ 3 DASAR MURNI',
+          reason: '',
+          points: 0
+        };
+      }
+
+      // 2) Cek 3 DASAR TIDAK MURNI: Urutan Simbol Sama + Joker (tetap wajib satu jalur!)
+      if (hasJoker && sameTrack && (naturals.length === 0 || (allSameSuit && uniqueRanks))) {
+        if (naturals.length <= 1) {
+          return { valid: true, type: 'IMPURE_3', subType: 'JOKER_SEQ', size: 3, label: '★ TIDAK MURNI (Joker)', reason: '', points: 0 };
+        }
+        const minR = Math.min(...natRanks);
+        const maxR = Math.max(...natRanks);
+        if (maxR - minR + 1 <= 3) {
+          return { valid: true, type: 'IMPURE_3', subType: 'JOKER_SEQ', size: 3, label: '★ TIDAK MURNI (Joker)', reason: '', points: 0 };
+        }
+      }
+
+      // 3) Cek 3 DASAR TIDAK MURNI: Set / Tris (angka sama, simbol berbeda)
+      if (settings.allowSets && naturals.length > 0) {
+        const allSameRank = naturals.every(c => c.rank === naturals[0].rank);
+        const uniqueSuits = new Set(naturals.map(c => c.suit)).size === naturals.length;
+        if (allSameRank && uniqueSuits) {
+          return {
+            valid: true,
+            type: 'IMPURE_3',
+            subType: 'SET',
+            size: 3,
+            label: '★ TIDAK MURNI (Set)',
+            reason: '',
+            points: 0
+          };
+        }
+      }
+
+      // 4) Cek 3 DASAR TIDAK MURNI: Urutan Beda Simbol (tetap wajib satu jalur!)
+      if (settings.allowMixedSuitSeq && sameTrack && uniqueRanks && naturals.length > 0) {
+        const minR = Math.min(...natRanks);
+        const maxR = Math.max(...natRanks);
+        if (maxR - minR + 1 <= 3) {
+          return {
+            valid: true,
+            type: 'IMPURE_3',
+            subType: 'MIXED_SEQ',
+            size: 3,
+            label: '★ TIDAK MURNI (Beda Simbol)',
+            reason: '',
+            points: 0
+          };
+        }
+      }
+
+      // 5) Tidak Valid — deteksi alasan spesifik
+      let reason = 'Belum membentuk 3 Dasar';
+      if (crossesTrack) {
+        if (hasAceAndLow) reason = 'Ditolak: As tidak nyambung ke 2–3 (As khusus J-Q-K-A)';
+        else if (hasTenAndFace) reason = 'Ditolak: 10 tidak boleh nyambung ke J-Q-K!';
+        else reason = 'Ditolak: Jangan campur jalur 2–10 dengan J-Q-K-A!';
+      } else if (!settings.allowSets && naturals.length >= 2 && naturals.every(c => c.rank === naturals[0].rank)) {
+        reason = 'Opsi Set/Tris sedang dimatikan di Pengaturan';
+      } else if (!settings.allowMixedSuitSeq && sameTrack && uniqueRanks && naturals.length >= 2 && (Math.max(...natRanks) - Math.min(...natRanks) + 1 <= 3)) {
+        reason = 'Opsi Urutan Beda Simbol dimatikan di Pengaturan';
+      }
+
+      return {
+        valid: false,
+        type: 'INVALID',
+        label: `✕ BELUM VALID (${pts} pt)`,
+        reason,
+        points: pts
+      };
+    }
+
+    /**
+     * Mengevaluasi keseluruhan grup di tangan (untuk checklist & syarat menang 13 kartu).
+     * Syarat Menang 13 Kartu:
+     * - Tepat 1 grup 4 Dasar Murni (PURE_4 === 1)
+     * - Minimal 1 grup 3 Dasar Murni (PURE_3 >= 1)
+     * - Total grup 3 Dasar valid === 3 (PURE_3 + IMPURE_3 === 3)
+     * - Semua 13 kartu tergabung dalam grup valid (tidak ada grup INVALID)
+     */
+    function evaluateHandGroups(groups, settings = GameState.settings) {
+      const nonEmpty = groups.filter(g => g.length > 0);
+      const groupEvals = nonEmpty.map(g => validateGroup(g, settings));
+
+      let pure4Count = 0;
+      let pure3Count = 0;
+      let total3Count = 0;
+      let allValid = nonEmpty.length > 0;
+      let totalCards = 0;
+      let allCardsPoints = 0;
+      let invalidCardsPoints = 0;
+
+      nonEmpty.forEach((g, idx) => {
+        totalCards += g.length;
+        const ev = groupEvals[idx];
+        const gPts = g.reduce((s, c) => s + getCardPoints(c), 0);
+        allCardsPoints += gPts;
+
+        if (ev.type === 'PURE_4') {
+          pure4Count++;
+        } else if (ev.type === 'PURE_3') {
+          pure3Count++;
+          total3Count++;
+        } else if (ev.type === 'IMPURE_3') {
+          total3Count++;
+        } else {
+          allValid = false;
+          invalidCardsPoints += gPts;
+        }
+      });
+
+      const hasPure4 = pure4Count === 1;
+      const hasPure3 = pure3Count >= 1;
+      const hasThreeThrees = total3Count === 3;
+      const canDeclare = (totalCards === 13) && allValid && hasPure4 && hasPure3 && hasThreeThrees;
+
+      // Jika sudah punya minimal 1 grup murni (4 dasar murni atau 3 dasar murni), hanya hitung kartu mati (grup belum valid)
+      const hasAnyPure = (pure4Count >= 1 || pure3Count >= 1);
+      const deadwoodPoints = Math.min(80, hasAnyPure ? invalidCardsPoints : allCardsPoints);
+
+      return {
+        groupEvals,
+        pure4Count,
+        pure3Count,
+        total3Count,
+        totalCards,
+        allValid,
+        hasPure4,
+        hasPure3,
+        hasThreeThrees,
+        hasAnyPure,
+        canDeclare,
+        deadwoodPoints
+      };
+    }
+
+    /**
+     * Mengurutkan kartu di dalam 1 grup valid (khusus untuk Auto-Sort & tampilan Akhir Ronde).
+     */
+    function orderValidGroup(cards) {
+      const ev = validateGroup(cards);
+      if (ev.type === 'PURE_4' || ev.type === 'PURE_3') {
+        return [...cards].sort((a, b) => a.rank - b.rank);
+      }
+      if (ev.type === 'IMPURE_3' && (ev.subType === 'JOKER_SEQ' || ev.subType === 'MIXED_SEQ')) {
+        const jokers = cards.filter(c => c.isJoker);
+        const naturals = cards.filter(c => !c.isJoker).sort((a, b) => a.rank - b.rank);
+        if (naturals.length === 0) return [...cards];
+        if (jokers.length === 0) return naturals;
+
+        const track = getTrack(naturals[0].rank);
+        const minR = naturals[0].rank;
+        const maxR = naturals[naturals.length - 1].rank;
+        const start = Math.max(track.min, Math.min(minR, track.max - 2));
+        const byRank = new Map(naturals.map(c => [c.rank, c]));
+        const out = [];
+        let j = 0;
+        for (let r = start; r < start + 3; r++) {
+          if (byRank.has(r)) out.push(byRank.get(r));
+          else if (j < jokers.length) out.push(jokers[j++]);
+        }
+        while (j < jokers.length) out.push(jokers[j++]);
+        return out;
+      }
+      return [...cards].sort((a, b) => {
+        if (a.isJoker !== b.isJoker) return a.isJoker ? 1 : -1;
+        if (a.suit !== b.suit) return SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+        return a.rank - b.rank;
+      });
+    }
+
+    // --- 6. SOLVER PARTISI OPTIMAL (UNTUK AUTO-SORT OPSIONAL & BOT AI) ---
+
+    /**
+     * Mencari susunan grup terbaik untuk 13 atau 14 kartu sesuai aturan persis:
+     * Maksimal 1 grup PURE_4 + maksimal 3 grup 3-dasar (prioritas PURE_3 lalu IMPURE_3).
+     * Berjalan sangat cepat (< 5ms) karena kedalaman pencarian maksimal 4 grup.
+     */
+    function findBestGrouping(cards, settings = GameState.settings) {
+      const n = cards.length;
+      if (n === 0) return { groups: [], evaluation: evaluateHandGroups([], settings) };
+
+      const jokerIdxs = [];
+      const natIdxs = [];
+      cards.forEach((c, i) => (c.isJoker ? jokerIdxs.push(i) : natIdxs.push(i)));
+
+      const pure4List = [];
+      const cand3Map = new Map();
+      const PRIO = { PURE_3: 3, IMPURE_JOKER: 2, SET: 1, MIXED_SEQ: 1 };
+
+      function addCand3(idxs, kind) {
+        let mask = 0;
+        let pts = 0;
+        for (const i of idxs) {
+          mask |= (1 << i);
+          pts += getCardPoints(cards[i]);
+        }
+        const ex = cand3Map.get(mask);
+        if (!ex || PRIO[kind] > PRIO[ex.kind]) {
+          cand3Map.set(mask, { mask, idxs, kind, pts });
+        }
+      }
+
+      // 1) Kumpulkan semua kandidat PURE_4 dan PURE_3 (per suit & per jalur terpisah!)
+      for (const suit of SUITS) {
+        for (const track of [TRACK_NUM, TRACK_FACE]) {
+          const rankToIdx = new Map();
+          for (const i of natIdxs) {
+            if (cards[i].suit === suit && cards[i].rank >= track.min && cards[i].rank <= track.max) {
+              if (!rankToIdx.has(cards[i].rank)) rankToIdx.set(cards[i].rank, i);
+            }
+          }
+          // PURE_4
+          for (let r = track.min; r <= track.max - 3; r++) {
+            if (rankToIdx.has(r) && rankToIdx.has(r + 1) && rankToIdx.has(r + 2) && rankToIdx.has(r + 3)) {
+              const idxs = [rankToIdx.get(r), rankToIdx.get(r + 1), rankToIdx.get(r + 2), rankToIdx.get(r + 3)];
+              let mask = 0, pts = 0;
+              for (const i of idxs) { mask |= (1 << i); pts += getCardPoints(cards[i]); }
+              pure4List.push({ mask, idxs, kind: 'PURE_4', pts });
+            }
+          }
+          // PURE_3
+          for (let r = track.min; r <= track.max - 2; r++) {
+            if (rankToIdx.has(r) && rankToIdx.has(r + 1) && rankToIdx.has(r + 2)) {
+              addCand3([rankToIdx.get(r), rankToIdx.get(r + 1), rankToIdx.get(r + 2)], 'PURE_3');
+            }
+          }
+          // IMPURE_JOKER (same suit + Joker di jalur sama)
+          if (jokerIdxs.length > 0) {
+            const inTrack = natIdxs.filter(i => cards[i].suit === suit && cards[i].rank >= track.min && cards[i].rank <= track.max);
+            for (let a = 0; a < inTrack.length; a++) {
+              for (let b = a + 1; b < inTrack.length; b++) {
+                const diff = Math.abs(cards[inTrack[a]].rank - cards[inTrack[b]].rank);
+                if (diff === 1 || diff === 2) {
+                  for (const ji of jokerIdxs) addCand3([inTrack[a], inTrack[b], ji], 'IMPURE_JOKER');
+                }
+              }
+              if (jokerIdxs.length >= 2) {
+                addCand3([inTrack[a], jokerIdxs[0], jokerIdxs[1]], 'IMPURE_JOKER');
+              }
+            }
+          }
+        }
+      }
+
+      // 2) Kandidat SET (3 kartu angka sama beda simbol)
+      if (settings.allowSets) {
+        const byRank = new Map();
+        for (const i of natIdxs) {
+          const r = cards[i].rank;
+          if (!byRank.has(r)) byRank.set(r, []);
+          byRank.get(r).push(i);
+        }
+        for (const idxs of byRank.values()) {
+          const k = idxs.length;
+          if (k >= 3) {
+            for (let a = 0; a < k; a++) {
+              for (let b = a + 1; b < k; b++) {
+                for (let c = b + 1; c < k; c++) {
+                  addCand3([idxs[a], idxs[b], idxs[c]], 'SET');
+                }
+              }
+            }
+          }
+          if (k >= 2 && jokerIdxs.length > 0) {
+            for (let a = 0; a < k; a++) {
+              for (let b = a + 1; b < k; b++) {
+                for (const ji of jokerIdxs) addCand3([idxs[a], idxs[b], ji], 'SET');
+              }
+            }
+          }
+        }
+      }
+
+      // 3) Kandidat MIXED_SEQ (3 kartu urut beda simbol dalam jalur yang sama)
+      if (settings.allowMixedSuitSeq) {
+        for (const track of [TRACK_NUM, TRACK_FACE]) {
+          const byRank = new Map();
+          for (const i of natIdxs) {
+            const r = cards[i].rank;
+            if (r >= track.min && r <= track.max) {
+              if (!byRank.has(r)) byRank.set(r, []);
+              byRank.get(r).push(i);
+            }
+          }
+          // 3 kartu natural berurutan (r, r+1, r+2)
+          for (let r = track.min; r <= track.max - 2; r++) {
+            const l0 = byRank.get(r), l1 = byRank.get(r + 1), l2 = byRank.get(r + 2);
+            if (l0 && l1 && l2) {
+              for (const i0 of l0) {
+                for (const i1 of l1) {
+                  for (const i2 of l2) {
+                    const sameS = (cards[i0].suit === cards[i1].suit && cards[i1].suit === cards[i2].suit);
+                    if (!sameS) addCand3([i0, i1, i2], 'MIXED_SEQ');
+                  }
+                }
+              }
+            }
+          }
+          // 2 kartu natural dalam rentang <= 3 + 1 Joker
+          if (jokerIdxs.length > 0) {
+            for (let r = track.min; r <= track.max - 1; r++) {
+              const l0 = byRank.get(r);
+              if (!l0) continue;
+              for (const step of [1, 2]) {
+                if (r + step > track.max) continue;
+                const l1 = byRank.get(r + step);
+                if (!l1) continue;
+                for (const i0 of l0) {
+                  for (const i1 of l1) {
+                    if (cards[i0].suit !== cards[i1].suit) {
+                      for (const ji of jokerIdxs) addCand3([i0, i1, ji], 'MIXED_SEQ');
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      const cand3List = Array.from(cand3Map.values()).sort((a, b) => {
+        if (PRIO[b.kind] !== PRIO[a.kind]) return PRIO[b.kind] - PRIO[a.kind];
+        return b.pts - a.pts;
+      });
+
+      const totalPts = cards.reduce((s, c) => s + getCardPoints(c), 0);
+      let bestScore = -1e9;
+      let bestPicked4 = null;
+      let bestPicked3 = [];
+      let nodes = 0;
+      const MAX_NODES = 16000;
+
+      function scoreChoice(p4, p3Arr) {
+        const hasP4 = p4 !== null;
+        let pure3C = 0;
+        let validPts = hasP4 ? p4.pts : 0;
+        let usedCount = hasP4 ? 4 : 0;
+
+        for (const c3 of p3Arr) {
+          if (c3.kind === 'PURE_3') pure3C++;
+          validPts += c3.pts;
+          usedCount += 3;
+        }
+
+        const hasP3 = pure3C >= 1;
+        const has3Threes = p3Arr.length === 3;
+        const canWin = (n === 13 && hasP4 && hasP3 && has3Threes && usedCount === 13);
+        const deadwood = Math.min(80, (hasP4 || hasP3) ? (totalPts - validPts) : totalPts);
+
+        let sc = 0;
+        if (canWin) sc += 2000000;
+        if (hasP4) sc += 12000;
+        if (hasP3) sc += 8000;
+        sc += p3Arr.length * 1600;
+        sc += pure3C * 450;
+        sc -= deadwood * 45;
+        sc += validPts * 6;
+        return sc;
+      }
+
+      function dfs3(startIdx, usedMask, p4, chosen3) {
+        if (++nodes > MAX_NODES || bestScore >= 2000000) return;
+
+        const sc = scoreChoice(p4, chosen3);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestPicked4 = p4;
+          bestPicked3 = [...chosen3];
+          if (bestScore >= 2000000) return;
+        }
+
+        if (chosen3.length === 3) return;
+
+        for (let i = startIdx; i < cand3List.length; i++) {
+          const c3 = cand3List[i];
+          if ((usedMask & c3.mask) === 0) {
+            chosen3.push(c3);
+            dfs3(i + 1, usedMask | c3.mask, p4, chosen3);
+            chosen3.pop();
+            if (nodes > MAX_NODES || bestScore >= 2000000) return;
+          }
+        }
+      }
+
+      // Coba setiap opsi 1 PURE_4 terlebih dahulu, lalu opsi tanpa PURE_4
+      for (const p4 of pure4List) {
+        dfs3(0, p4.mask, p4, []);
+        if (bestScore >= 2000000) break;
+      }
+      if (bestScore < 2000000) {
+        dfs3(0, 0, null, []);
+      }
+
+      // Rangkai grup hasil: PURE_4 -> PURE_3 -> IMPURE_3 -> Sisa
+      const groups = [];
+      let usedMask = 0;
+      if (bestPicked4) {
+        usedMask |= bestPicked4.mask;
+        groups.push(orderValidGroup(bestPicked4.idxs.map(i => cards[i])));
+      }
+      const sorted3 = [...bestPicked3].sort((a, b) => PRIO[b.kind] - PRIO[a.kind]);
+      for (const c3 of sorted3) {
+        usedMask |= c3.mask;
+        groups.push(orderValidGroup(c3.idxs.map(i => cards[i])));
+      }
+
+      const leftovers = [];
+      for (let i = 0; i < n; i++) {
+        if ((usedMask & (1 << i)) === 0) leftovers.push(cards[i]);
+      }
+
+      if (leftovers.length > 0) {
+        leftovers.sort((a, b) => {
+          if (a.isJoker !== b.isJoker) return a.isJoker ? 1 : -1;
+          if (a.suit !== b.suit) return SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+          return a.rank - b.rank;
+        });
+
+        if (groups.length === 0) {
+          // Pisahkan per simbol agar langsung enak disusun manual
+          const bySuit = { S: [], H: [], C: [], D: [], JOKER: [] };
+          for (const c of leftovers) bySuit[c.isJoker ? 'JOKER' : c.suit].push(c);
+          for (const s of SUITS) if (bySuit[s].length) groups.push(bySuit[s]);
+          if (bySuit.JOKER.length) groups.push(bySuit.JOKER);
+        } else if (leftovers.length > 5) {
+          const half = Math.ceil(leftovers.length / 2);
+          groups.push(leftovers.slice(0, half));
+          groups.push(leftovers.slice(half));
+        } else {
+          groups.push(leftovers);
+        }
+      }
+
+      return { groups, evaluation: evaluateHandGroups(groups, settings) };
+    }
+
+    // --- 7. KECERDASAN BUATAN (BOT REMI AI) ---
+
+    function scoreBotHand13(cards13) {
+      const { groups, evaluation } = findBestGrouping(cards13, GameState.settings);
+      if (evaluation.canDeclare) return 2000000;
+
+      let score = (80 - evaluation.deadwoodPoints) * 18;
+      if (evaluation.hasPure4) score += 1600;
+      if (evaluation.hasPure3) score += 1100;
+      score += evaluation.total3Count * 380;
+
+      // Hitung potensi sinergi di kartu sisa (prioritas membentuk 4 Dasar Murni & 3 Dasar Murni!)
+      const deadwood = [];
+      groups.forEach((g, idx) => {
+        if (!evaluation.groupEvals[idx].valid) deadwood.push(...g);
+      });
+
+      // Bonus ekstra jika Bot punya 3 Dasar Murni padahal belum punya 4 Dasar Murni & ada kartu tetangga di ujungnya
+      for (let i = 0; i < deadwood.length; i++) {
+        const a = deadwood[i];
+        if (a.isJoker) {
+          score += 220;
+          continue;
+        }
+        score -= getCardPoints(a) * 1.3;
+
+        for (let j = i + 1; j < deadwood.length; j++) {
+          const b = deadwood[j];
+          if (b.isJoker) continue;
+
+          // Tetangga di simbol & jalur yang SAMA (kandidat kuat Murni!)
+          if (a.suit === b.suit && getTrack(a.rank) === getTrack(b.rank)) {
+            const diff = Math.abs(a.rank - b.rank);
+            if (diff === 1) score += 52;
+            else if (diff === 2) score += 26;
+          } else {
+            // Pasangan angka sama (untuk Set)
+            if (GameState.settings.allowSets && a.rank === b.rank) score += 20;
+            // Pasangan urut beda simbol (dalam jalur sama)
+            if (GameState.settings.allowMixedSuitSeq && getTrack(a.rank) === getTrack(b.rank)) {
+              const diff = Math.abs(a.rank - b.rank);
+              if (diff === 1) score += 14;
+            }
+          }
+        }
+      }
+
+      return score;
+    }
+
+    function clearBotTimers() {
+      GameState.botTimers.forEach(t => clearTimeout(t));
+      GameState.botTimers = [];
+    }
+
+    function runBotTurn() {
+      clearBotTimers();
+      if (GameState.phase === 'round_over' || GameState.turn !== 'bot') return;
+      updateUI();
+
+      // Jika Bot jalan pertama dengan 14 kartu (langsung buang 1)
+      if (GameState.phase === 'discard' && GameState.botCards.length === 14) {
+        GameState.botActionMsg = 'Bot menimbang kartu pembuka...';
+        updateBotStatusUI();
+        const t = setTimeout(() => botExecuteDiscard(null), 800);
+        GameState.botTimers.push(t);
+        return;
+      }
+
+      GameState.botActionMsg = 'Bot sedang berpikir...';
+      updateBotStatusUI();
+
+      const t1 = setTimeout(() => {
+        if (GameState.phase !== 'draw' || GameState.turn !== 'bot') return;
+
+        let drawnFromDiscard = false;
+        let drawnCard = null;
+        const topDiscard = GameState.discardPile.length > 0
+          ? GameState.discardPile[GameState.discardPile.length - 1]
+          : null;
+
+        if (topDiscard) {
+          const baseScore = scoreBotHand13(GameState.botCards);
+          const sim14 = [...GameState.botCards, topDiscard];
+          let bestAfterTake = -1e9;
+          for (let i = 0; i < sim14.length - 1; i++) {
+            const sub13 = sim14.filter((_, idx) => idx !== i);
+            const sc = scoreBotHand13(sub13);
+            if (sc > bestAfterTake) bestAfterTake = sc;
+          }
+          if (bestAfterTake >= 2000000 || topDiscard.isJoker || bestAfterTake > baseScore + 65) {
+            drawnCard = GameState.discardPile.pop();
+            GameState.botCards.push(drawnCard);
+            drawnFromDiscard = true;
+            GameState.botActionMsg = `Bot mengambil ${formatCardShort(drawnCard)} dari Buangan`;
+            SoundFX.draw();
+          }
+        }
+
+        if (!drawnFromDiscard) {
+          ensureClosedDeckAvailable();
+          if (GameState.deck.length === 0) {
+            showToast('Dek sisa habis!', 'amber');
+            return;
+          }
+          drawnCard = GameState.deck.pop();
+          GameState.botCards.push(drawnCard);
+          GameState.botActionMsg = 'Bot mengambil 1 kartu dari Dek Sisa';
+          SoundFX.draw();
+        }
+
+        GameState.phase = 'discard';
+        updateUI();
+
+        const t2 = setTimeout(() => {
+          botExecuteDiscard(drawnFromDiscard ? drawnCard.id : null);
+        }, 800);
+        GameState.botTimers.push(t2);
+      }, 650);
+
+      GameState.botTimers.push(t1);
+    }
+
+    function botExecuteDiscard(justTakenId) {
+      if (GameState.phase !== 'discard' || GameState.turn !== 'bot') return;
+
+      let bestIdx = 0;
+      let bestScore = -1e9;
+      let canBotWin = false;
+
+      for (let i = 0; i < GameState.botCards.length; i++) {
+        const cand = GameState.botCards[i];
+        // Aturan anti-stall juga berlaku untuk Bot
+        if (justTakenId && cand.id === justTakenId) continue;
+
+        const rem13 = GameState.botCards.filter((_, idx) => idx !== i);
+        let sc = scoreBotHand13(rem13);
+        if (cand.isJoker && sc < 2000000) sc -= 6000;
+
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestIdx = i;
+          canBotWin = (sc >= 2000000);
+        }
+      }
+
+      const discarded = GameState.botCards.splice(bestIdx, 1)[0];
+
+      if (canBotWin) {
+        GameState.botActionMsg = `Bot TUTUP & MENANG dengan penutup ${formatCardShort(discarded)}!`;
+        SoundFX.lose();
+        finishRound('bot', discarded);
+        return;
+      }
+
+      GameState.discardPile.push(discarded);
+      GameState.botActionMsg = `Bot membuang ${formatCardShort(discarded)}`;
+      SoundFX.discard();
+
+      GameState.turn = 'player';
+      GameState.phase = 'draw';
+      GameState.justTakenDiscardId = null;
+      ensureClosedDeckAvailable();
+      updateUI();
+    }
+
+    // --- 8. ALUR RONDE & AKSI PEMAIN ---
+
+    function startNewRound(resetMatch = false) {
+      clearBotTimers();
+      abortDragIfActive();
+
+      if (resetMatch) {
+        GameState.round = 1;
+        GameState.wins = { player: 0, bot: 0 };
+        GameState.totalDeadwood = { player: 0, bot: 0 };
+      }
+
+      const fullDeck = createDeck(GameState.settings.useJokers);
+      GameState.discardPile = [];
+      GameState.selectedCardId = null;
+      GameState.justTakenDiscardId = null;
+      GameState.newlyDrawnCardId = null;
+
+      // Ronde ganjil -> Pemain mulai 14 kartu; Ronde genap -> Bot mulai 14 kartu
+      const playerStarts = (GameState.round % 2 === 1);
+      const playerCards = fullDeck.splice(0, playerStarts ? 14 : 13);
+      const botCards = fullDeck.splice(0, playerStarts ? 13 : 14);
+
+      GameState.deck = fullDeck;
+      GameState.botCards = botCards;
+      GameState.playerGroups = buildInitialGroups(playerCards);
+
+      if (playerStarts) {
+        GameState.turn = 'player';
+        GameState.phase = 'discard';
+        GameState.botActionMsg = 'Anda dapat 14 kartu — buang 1 kartu untuk mulai!';
+        showToast(`Ronde ${GameState.round}: Anda jalan duluan (14 kartu). Buang 1 kartu untuk membuka.`, 'emerald');
+      } else {
+        GameState.turn = 'bot';
+        GameState.phase = 'discard';
+        GameState.botActionMsg = 'Bot mendapat 14 kartu dan memulai ronde...';
+        showToast(`Ronde ${GameState.round}: Giliran Bot jalan duluan (14 kartu).`, 'amber');
+      }
+
+      closeAllModals();
+      updateUI();
+
+      if (!playerStarts) runBotTurn();
+    }
+
+    function buildInitialGroups(cards) {
+      // Kelompokkan awal berdasarkan simbol agar rapi dibaca, lalu pemain bebas geser manual
+      const buckets = { S: [], H: [], C: [], D: [], JOKER: [] };
+      for (const c of cards) buckets[c.isJoker ? 'JOKER' : c.suit].push(c);
+      const groups = [];
+      for (const s of SUITS) {
+        if (buckets[s].length > 0) {
+          buckets[s].sort((a, b) => a.rank - b.rank);
+          groups.push(buckets[s]);
+        }
+      }
+      if (buckets.JOKER.length > 0) groups.push(buckets.JOKER);
+      return groups;
+    }
+
+    function ensureClosedDeckAvailable() {
+      if (GameState.deck.length === 0 && GameState.discardPile.length > 1) {
+        const top = GameState.discardPile.pop();
+        GameState.deck = shuffleArray(GameState.discardPile);
+        GameState.discardPile = [top];
+        showToast('Dek sisa habis — tumpukan buangan dikocok ulang!', 'amber');
+      }
+    }
+
+    // Ambil kartu dari Dek Sisa (JANGAN acak ulang susunan manual pemain!)
+    function playerDrawFromDeck() {
+      if (GameState.turn !== 'player' || GameState.phase !== 'draw') {
+        if (GameState.turn === 'player' && GameState.phase === 'discard') {
+          showToast('Kartu di tangan sudah 14! Buang 1 kartu terlebih dahulu.', 'amber');
+        }
+        return;
+      }
+      ensureClosedDeckAvailable();
+      if (GameState.deck.length === 0) {
+        showToast('Tidak ada kartu tersisa di dek!', 'rose');
+        return;
+      }
+
+      const card = GameState.deck.pop();
+      GameState.justTakenDiscardId = null;
+      appendDrawnCardManually(card);
+      GameState.phase = 'discard';
+      SoundFX.draw();
+      showToast(`Mengambil ${formatCardShort(card)} dari Dek Sisa`, 'sky');
+      updateUI();
+    }
+
+    // Ambil kartu dari Tumpukan Buangan
+    function playerDrawFromDiscard() {
+      if (GameState.turn !== 'player' || GameState.phase !== 'draw') {
+        if (GameState.turn === 'player' && GameState.phase === 'discard') {
+          showToast('Kartu di tangan sudah 14! Pilih 1 kartu untuk dibuang.', 'amber');
+        }
+        return;
+      }
+      if (GameState.discardPile.length === 0) return;
+
+      const card = GameState.discardPile.pop();
+      GameState.justTakenDiscardId = card.id;
+      appendDrawnCardManually(card);
+      GameState.phase = 'discard';
+      SoundFX.draw();
+      showToast(`Mengambil ${formatCardShort(card)} dari Buangan`, 'emerald');
+      updateUI();
+    }
+
+    // Kartu baru masuk ke ujung kanan grup terakhir TANPA mengubah grup manual pemain
+    function appendDrawnCardManually(card) {
+      GameState.newlyDrawnCardId = card.id;
+      GameState.selectedCardId = null;
+      if (GameState.playerGroups.length === 0) {
+        GameState.playerGroups.push([card]);
+      } else {
+        GameState.playerGroups[GameState.playerGroups.length - 1].push(card);
+      }
+      setTimeout(() => {
+        if (GameState.newlyDrawnCardId === card.id) GameState.newlyDrawnCardId = null;
+      }, 500);
+    }
+
+    // --- KONTROL SELEKSI TUNGGAL STRICT ---
+    function handleCardTap(cardId) {
+      if (GameState.phase === 'round_over') return;
+      // STRICT SINGLE SELECTION:
+      // Jika kartu yang sama diketuk -> lepas (null).
+      // Jika kartu lain diketuk -> kartu lama otomatis lepas & berganti ke cardId!
+      if (GameState.selectedCardId === cardId) {
+        GameState.selectedCardId = null;
+      } else {
+        GameState.selectedCardId = cardId;
+      }
+      SoundFX.tap();
+      updateUI();
+    }
+
+    // --- KONTROL TOMBOL CEPAT SAAT 1 KARTU DIPEGANG ---
+    function nudgeSelectedCard(dir) {
+      if (!GameState.selectedCardId || GameState.phase === 'round_over') return;
+      const loc = findCardLocation(GameState.selectedCardId);
+      if (!loc) return;
+
+      const { groupIdx, cardIdx } = loc;
+      const group = GameState.playerGroups[groupIdx];
+      const nextIdx = cardIdx + dir;
+
+      if (nextIdx >= 0 && nextIdx < group.length) {
+        [group[cardIdx], group[nextIdx]] = [group[nextIdx], group[cardIdx]];
+      } else if (dir === -1 && groupIdx > 0) {
+        const [card] = group.splice(cardIdx, 1);
+        GameState.playerGroups[groupIdx - 1].push(card);
+      } else if (dir === 1 && groupIdx < GameState.playerGroups.length - 1) {
+        const [card] = group.splice(cardIdx, 1);
+        GameState.playerGroups[groupIdx + 1].unshift(card);
+      }
+
+      cleanupEmptyGroups();
+      SoundFX.drop();
+      updateUI();
+    }
+
+    function moveCardToGroupAtIndex(cardId, targetGroupIdx, insertIdx = null) {
+      const loc = findCardLocation(cardId);
+      if (!loc) return;
+
+      const sourceGroup = GameState.playerGroups[loc.groupIdx];
+      const targetGroup = GameState.playerGroups[targetGroupIdx];
+      if (!targetGroup) return;
+
+      // Hapus dari posisi asal
+      const [card] = sourceGroup.splice(loc.cardIdx, 1);
+
+      // Tentukan posisi sisip persis di grup tujuan (kompensasi geser indeks jika grup sama)
+      let finalIdx = (insertIdx === null || insertIdx === undefined) ? targetGroup.length : insertIdx;
+      if (loc.groupIdx === targetGroupIdx && insertIdx !== null && insertIdx !== undefined && insertIdx > loc.cardIdx) {
+        finalIdx = insertIdx - 1;
+      }
+      finalIdx = Math.max(0, Math.min(finalIdx, targetGroup.length));
+      targetGroup.splice(finalIdx, 0, card);
+
+      cleanupEmptyGroups();
+      GameState.selectedCardId = null;
+      SoundFX.drop();
+      updateUI();
+    }
+
+    function moveCardToNewGroup(cardId) {
+      const loc = findCardLocation(cardId);
+      if (!loc) return;
+
+      // Jika sudah sendirian di grup terakhir, tidak perlu buat duplikat kosong
+      if (GameState.playerGroups[loc.groupIdx].length === 1 && loc.groupIdx === GameState.playerGroups.length - 1) {
+        GameState.selectedCardId = null;
+        updateUI();
+        return;
+      }
+
+      const [card] = GameState.playerGroups[loc.groupIdx].splice(loc.cardIdx, 1);
+      GameState.playerGroups.push([card]);
+      cleanupEmptyGroups();
+      GameState.selectedCardId = null;
+      SoundFX.drop();
+      updateUI();
+    }
+
+    function playerAutoSort() {
+      const all = GameState.playerGroups.flat();
+      const { groups } = findBestGrouping(all, GameState.settings);
+      GameState.playerGroups = groups;
+      GameState.selectedCardId = null;
+      SoundFX.sort();
+      showToast('Kartu dirapikan otomatis! Anda tetap bebas menggesernya secara manual.', 'sky');
+      updateUI();
+    }
+
+    // --- BUANG KARTU & TUTUP MENANG ---
+    function playerDiscardCard(cardId) {
+      if (GameState.turn !== 'player' || GameState.phase !== 'discard') {
+        showToast('Ambil 1 kartu terlebih dahulu sebelum membuang!', 'amber');
+        return;
+      }
+      if (!cardId) return;
+
+      // Cegah stall: kartu yang baru diambil dari Tumpukan Buangan tidak boleh dibuang balik di giliran sama
+      if (GameState.justTakenDiscardId && cardId === GameState.justTakenDiscardId) {
+        SoundFX.error();
+        showToast('Kartu yang baru diambil dari Buangan tidak boleh langsung dibuang balik!', 'rose');
+        return;
+      }
+
+      const loc = findCardLocation(cardId);
+      if (!loc) return;
+
+      const [removed] = GameState.playerGroups[loc.groupIdx].splice(loc.cardIdx, 1);
+      cleanupEmptyGroups();
+      GameState.selectedCardId = null;
+      GameState.justTakenDiscardId = null;
+      GameState.discardPile.push(removed);
+      SoundFX.discard();
+
+      // Pindah giliran ke Bot
+      GameState.turn = 'bot';
+      GameState.phase = 'draw';
+      ensureClosedDeckAvailable();
+      updateUI();
+      runBotTurn();
+    }
+
+    function simulateDeclareWithCard(finishCardId) {
+      const remGroups = GameState.playerGroups
+        .map(g => g.filter(c => c.id !== finishCardId))
+        .filter(g => g.length > 0);
+      return evaluateHandGroups(remGroups, GameState.settings);
+    }
+
+    function playerAttemptDeclare(cardId) {
+      if (GameState.turn !== 'player' || GameState.phase !== 'discard') {
+        showToast('Tutup & Menang hanya bisa dilakukan saat memegang 14 kartu (fase buang).', 'amber');
+        return;
+      }
+      if (!cardId) {
+        showToast('Pilih atau geser 1 kartu penutup ke Slot Tutup!', 'amber');
+        return;
+      }
+
+      const loc = findCardLocation(cardId);
+      if (!loc) return;
+
+      const simEval = simulateDeclareWithCard(cardId);
+      if (simEval.canDeclare) {
+        const [finishCard] = GameState.playerGroups[loc.groupIdx].splice(loc.cardIdx, 1);
+        cleanupEmptyGroups();
+        GameState.selectedCardId = null;
+        GameState.justTakenDiscardId = null;
+        SoundFX.win();
+        finishRound('player', finishCard);
+      } else {
+        SoundFX.error();
+        const reasons = [];
+        if (simEval.pure4Count === 0) {
+          reasons.push('Belum ada 1 grup 4 Dasar Murni (4 kartu urut & simbol sama tanpa Joker).');
+        } else if (simEval.pure4Count > 1) {
+          reasons.push(`Ada ${simEval.pure4Count} grup 4 Dasar (wajib tepat 1 grup 4 Dasar + 3 grup 3 Dasar).`);
+        }
+        if (simEval.pure3Count < 1) {
+          reasons.push('Belum ada minimal 1 grup 3 Dasar Murni (wajib punya 3 Dasar Murni meski 4 Dasar sudah murni).');
+        }
+        if (simEval.total3Count !== 3) {
+          reasons.push(`Jumlah grup 3 Dasar baru ${simEval.total3Count}/3.`);
+        }
+        if (!simEval.allValid) {
+          const errs = [...new Set(simEval.groupEvals.filter(e => !e.valid && e.reason).map(e => e.reason))];
+          reasons.push(`Masih ada grup belum valid${errs.length ? ': ' + errs.join('; ') : ''}.`);
+        }
+
+        document.getElementById('invalid-finish-card-label').textContent = formatCardShort(loc.card);
+        document.getElementById('invalid-declare-reasons').innerHTML = reasons.map(r => `<li>${r}</li>`).join('');
+        openModal('modal-invalid-declare');
+      }
+    }
+
+    function finishRound(winner, finishCard) {
+      clearBotTimers();
+      abortDragIfActive();
+      GameState.phase = 'round_over';
+
+      const playerEval = evaluateHandGroups(GameState.playerGroups, GameState.settings);
+      const botBest = findBestGrouping(GameState.botCards, GameState.settings);
+      const botEval = botBest.evaluation;
+
+      let playerRoundPts = 0;
+      let botRoundPts = 0;
+
+      if (winner === 'player') {
+        GameState.wins.player += 1;
+        playerRoundPts = 0;
+        botRoundPts = botEval.deadwoodPoints;
+      } else {
+        GameState.wins.bot += 1;
+        botRoundPts = 0;
+        playerRoundPts = playerEval.deadwoodPoints;
+      }
+
+      GameState.totalDeadwood.player += playerRoundPts;
+      GameState.totalDeadwood.bot += botRoundPts;
+
+      updateUI();
+      renderRoundEndModal({
+        winner,
+        finishCard,
+        playerRoundPts,
+        botRoundPts,
+        playerGroups: GameState.playerGroups,
+        playerEval,
+        botGroups: botBest.groups,
+        botEval
+      });
+    }
+
+    // --- 9. SISTEM DRAG-AND-DROP POINTER EVENTS (HALUS DI HP & DESKTOP) ---
+
+    const DRAG_THRESHOLD_PX = 6;
+
+    function attachCardPointerEvents(cardEl, card, groupIdx, cardIdx) {
+      cardEl.addEventListener('pointerdown', (e) => {
+        if (GameState.phase === 'round_over') return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        e.preventDefault();
+
+        const rect = cardEl.getBoundingClientRect();
+        DragController.active = true;
+        DragController.isDragging = false;
+        DragController.pointerId = e.pointerId;
+        DragController.cardId = card.id;
+        DragController.cardObj = card;
+        DragController.fromGroupIdx = groupIdx;
+        DragController.fromCardIdx = cardIdx;
+        DragController.sourceEl = cardEl;
+        DragController.startX = e.clientX;
+        DragController.startY = e.clientY;
+        DragController.offsetX = e.clientX - rect.left;
+        DragController.offsetY = e.clientY - rect.top;
+        DragController.dropTarget = null;
+      });
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!DragController.active || e.pointerId !== DragController.pointerId) return;
+
+      const dx = e.clientX - DragController.startX;
+      const dy = e.clientY - DragController.startY;
+
+      // Ambang batas 6px untuk membedakan Tap vs Drag
+      if (!DragController.isDragging) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+
+        // Masuk mode DRAG: otomatis lepas kartu yang sebelumnya terpilih!
+        DragController.isDragging = true;
+        if (GameState.selectedCardId !== null) {
+          GameState.selectedCardId = null;
+          // Hapus kelas .selected pada kartu lama tanpa re-render penuh saat drag mulai
+          document.querySelectorAll('.playing-card.selected').forEach(el => el.classList.remove('selected'));
+        }
+
+        // Buat floating ghost card
+        const rect = DragController.sourceEl.getBoundingClientRect();
+        const ghost = DragController.sourceEl.cloneNode(true);
+        ghost.classList.remove('selected', 'newly-drawn');
+        ghost.classList.add('drag-ghost');
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.height = `${rect.height}px`;
+        ghost.style.left = `${e.clientX - DragController.offsetX}px`;
+        ghost.style.top = `${e.clientY - DragController.offsetY}px`;
+        document.body.appendChild(ghost);
+        DragController.ghostEl = ghost;
+
+        // Redupkan kartu asal
+        DragController.sourceEl.classList.add('dragging-source');
+      }
+
+      // Gerakkan ghost card mengikuti jari/kursor
+      if (DragController.ghostEl) {
+        DragController.ghostEl.style.left = `${e.clientX - DragController.offsetX}px`;
+        DragController.ghostEl.style.top = `${e.clientY - DragController.offsetY}px`;
+      }
+
+      // Hit-test target drop & perbarui garis indikator bercahaya
+      updateDragDropTarget(e.clientX, e.clientY);
+    }, { passive: false });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!DragController.active || e.pointerId !== DragController.pointerId) return;
+
+      const wasDragging = DragController.isDragging;
+      const cardId = DragController.cardId;
+      const target = DragController.dropTarget;
+
+      cleanupDragVisuals();
+      DragController.active = false;
+      DragController.isDragging = false;
+      DragController.pointerId = null;
+
+      if (!wasDragging) {
+        // Gerak < 6px -> Tap: pilih atau ganti pegang kartu (Single Selection Strict)
+        handleCardTap(cardId);
+        return;
+      }
+
+      // Gerak >= 6px -> Eksekusi Drop sesuai target
+      if (!target) {
+        updateUI();
+        return;
+      }
+
+      if (target.kind === 'discard') {
+        playerDiscardCard(cardId);
+      } else if (target.kind === 'finish') {
+        playerAttemptDeclare(cardId);
+      } else if (target.kind === 'new-group') {
+        moveCardToNewGroup(cardId);
+      } else if (target.kind === 'group') {
+        moveCardToGroupAtIndex(cardId, target.groupIdx, target.insertIdx);
+      } else {
+        updateUI();
+      }
+    });
+
+    window.addEventListener('pointercancel', (e) => {
+      if (DragController.active && e.pointerId === DragController.pointerId) {
+        abortDragIfActive();
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      abortDragIfActive();
+    });
+
+    function abortDragIfActive() {
+      if (!DragController.active && !DragController.isDragging) return;
+      cleanupDragVisuals();
+      DragController.active = false;
+      DragController.isDragging = false;
+      DragController.pointerId = null;
+      DragController.dropTarget = null;
+    }
+
+    function cleanupDragVisuals() {
+      if (DragController.ghostEl && DragController.ghostEl.parentNode) {
+        DragController.ghostEl.parentNode.removeChild(DragController.ghostEl);
+      }
+      DragController.ghostEl = null;
+
+      if (DragController.sourceEl) {
+        DragController.sourceEl.classList.remove('dragging-source');
+      }
+      DragController.sourceEl = null;
+
+      const line = document.getElementById('drop-insertion-line');
+      if (line) line.style.display = 'none';
+
+      document.querySelectorAll('.drop-active').forEach(el => el.classList.remove('drop-active'));
+      document.querySelectorAll('.discard-drop-active').forEach(el => el.classList.remove('discard-drop-active'));
+    }
+
+    function isPointInRect(x, y, rect, pad = 0) {
+      return (
+        x >= rect.left - pad &&
+        x <= rect.right + pad &&
+        y >= rect.top - pad &&
+        y <= rect.bottom + pad
+      );
+    }
+
+    function updateDragDropTarget(clientX, clientY) {
+      const line = document.getElementById('drop-insertion-line');
+      if (line) line.style.display = 'none';
+      document.querySelectorAll('.drop-active').forEach(el => el.classList.remove('drop-active'));
+      document.querySelectorAll('.discard-drop-active').forEach(el => el.classList.remove('discard-drop-active'));
+      DragController.dropTarget = null;
+
+      const canPlayerDiscardNow = (GameState.turn === 'player' && GameState.phase === 'discard');
+
+      // 1) Cek Slot Tutup / Finish (hanya saat fase buang)
+      if (canPlayerDiscardNow) {
+        const finishBtn = document.getElementById('finish-slot-btn');
+        if (finishBtn && isPointInRect(clientX, clientY, finishBtn.getBoundingClientRect(), 10)) {
+          finishBtn.classList.add('drop-active');
+          DragController.dropTarget = { kind: 'finish' };
+          return;
+        }
+
+        // 2) Cek Tumpukan Buangan (hanya saat fase buang)
+        const discardZone = document.getElementById('discard-pile-zone');
+        if (discardZone && isPointInRect(clientX, clientY, discardZone.getBoundingClientRect(), 12)) {
+          discardZone.classList.add('discard-drop-active');
+          DragController.dropTarget = { kind: 'discard' };
+          return;
+        }
+      }
+
+      // 3) Cek Zona "+ Grup Baru"
+      const newGroupZone = document.querySelector('.new-group-dropzone');
+      if (newGroupZone && isPointInRect(clientX, clientY, newGroupZone.getBoundingClientRect(), 8)) {
+        newGroupZone.classList.add('drop-active');
+        DragController.dropTarget = { kind: 'new-group' };
+        return;
+      }
+
+      // 4) Cek Grup Kartu Pemain untuk sisip presisi dengan garis cahaya
+      const pods = Array.from(document.querySelectorAll('.group-pod[data-group-idx]'));
+      let matchedPod = null;
+      let bestDist = Infinity;
+
+      for (const pod of pods) {
+        const rect = pod.getBoundingClientRect();
+        if (isPointInRect(clientX, clientY, rect, 12)) {
+          const cx = (rect.left + rect.right) / 2;
+          const cy = (rect.top + rect.bottom) / 2;
+          const dist = Math.hypot(clientX - cx, clientY - cy);
+          if (dist < bestDist) {
+            bestDist = dist;
+            matchedPod = pod;
+          }
+        }
+      }
+
+      if (!matchedPod) return;
+
+      matchedPod.classList.add('drop-active');
+      const groupIdx = parseInt(matchedPod.dataset.groupIdx, 10);
+      const cardEls = Array.from(matchedPod.querySelectorAll('.playing-card'));
+
+      let insertIdx = cardEls.length;
+      for (let i = 0; i < cardEls.length; i++) {
+        const r = cardEls[i].getBoundingClientRect();
+        const midX = r.left + r.width * 0.5;
+        if (clientX < midX) {
+          insertIdx = i;
+          break;
+        }
+      }
+
+      // Posisikan garis indikator drop bercahaya persis di celah target
+      if (line && cardEls.length > 0) {
+        let lineX = 0;
+        let refRect = cardEls[0].getBoundingClientRect();
+        if (insertIdx === 0) {
+          refRect = cardEls[0].getBoundingClientRect();
+          lineX = refRect.left - 3;
+        } else if (insertIdx >= cardEls.length) {
+          refRect = cardEls[cardEls.length - 1].getBoundingClientRect();
+          lineX = refRect.right + 1;
+        } else {
+          refRect = cardEls[insertIdx].getBoundingClientRect();
+          lineX = refRect.left - 2;
+        }
+        line.style.left = `${Math.round(lineX)}px`;
+        line.style.top = `${Math.round(refRect.top)}px`;
+        line.style.height = `${Math.round(refRect.height)}px`;
+        line.style.display = 'block';
+      }
+
+      DragController.dropTarget = { kind: 'group', groupIdx, insertIdx };
+    }
+
+    // --- 10. RENDER KARTU & ANTARMUKA (UI) ---
+
+    function createCardInnerHTML(card) {
+      if (card.isJoker) {
+        return `
+          <div class="flex flex-col items-start leading-none">
+            <span class="text-[10px] sm:text-xs font-black tracking-tight text-amber-300">JKR</span>
+            <span class="text-xs sm:text-sm leading-none">★</span>
+          </div>
+          <div class="flex flex-col items-center justify-center my-auto">
+            <span class="text-2xl sm:text-3xl leading-none drop-shadow">🃏</span>
+            <span class="text-[8px] sm:text-[9px] font-black tracking-widest text-amber-200 mt-0.5">JOKER</span>
+          </div>
+          <div class="flex flex-col items-end leading-none rotate-180">
+            <span class="text-[10px] sm:text-xs font-black tracking-tight text-amber-300">JKR</span>
+            <span class="text-xs sm:text-sm leading-none">★</span>
+          </div>
+        `;
+      }
+
+      const meta = SUIT_META[card.suit];
+      const rankLabel = RANK_LABELS[card.rank];
+      const isFaceOrAce = card.rank >= 11;
+
+      return `
+        <div class="flex flex-col items-start leading-none ${meta.color}">
+          <span class="text-sm sm:text-base font-black tracking-tighter leading-none">${rankLabel}</span>
+          <span class="text-xs sm:text-sm leading-none mt-0.5">${meta.symbol}</span>
+        </div>
+        <div class="flex items-center justify-center my-auto ${meta.color}">
+          ${
+            isFaceOrAce
+              ? `<div class="flex flex-col items-center leading-none">
+                   <span class="text-lg sm:text-2xl font-black leading-none">${rankLabel}</span>
+                   <span class="text-sm sm:text-base leading-none opacity-90">${meta.symbol}</span>
+                 </div>`
+              : `<span class="text-2xl sm:text-3xl leading-none">${meta.symbol}</span>`
+          }
+        </div>
+        <div class="flex flex-col items-end leading-none rotate-180 ${meta.color}">
+          <span class="text-xs sm:text-sm font-black tracking-tighter leading-none">${rankLabel}</span>
+          <span class="text-[10px] sm:text-xs leading-none">${meta.symbol}</span>
+        </div>
+      `;
+    }
+
+    function createCardElement(card, { selectable = true, groupIdx = -1, cardIdx = -1 } = {}) {
+      const el = document.createElement('div');
+      el.className = `playing-card${card.isJoker ? ' joker-card' : ''}`;
+      el.dataset.cardId = card.id;
+
+      if (selectable && card.id === GameState.selectedCardId) {
+        el.classList.add('selected');
+      }
+      if (selectable && card.id === GameState.newlyDrawnCardId) {
+        el.classList.add('newly-drawn');
+      }
+
+      el.innerHTML = createCardInnerHTML(card);
+
+      if (selectable) {
+        attachCardPointerEvents(el, card, groupIdx, cardIdx);
+      }
+
+      return el;
+    }
+
+    function createMiniCardHTML(card) {
+      if (card.isJoker) {
+        return `
+          <div class="mini-card joker-mini">
+            <span class="text-[9px] font-black leading-none">JKR</span>
+            <span class="text-base text-center leading-none">🃏</span>
+            <span class="text-[9px] font-black leading-none self-end">★</span>
+          </div>
+        `;
+      }
+      const meta = SUIT_META[card.suit];
+      const rankLabel = RANK_LABELS[card.rank];
+      return `
+        <div class="mini-card ${meta.color}">
+          <span class="text-[11px] font-black leading-none">${rankLabel}</span>
+          <span class="text-base text-center leading-none">${meta.symbol}</span>
+          <span class="text-[10px] font-bold leading-none self-end">${meta.symbol}</span>
+        </div>
+      `;
+    }
+
+    function updateBotStatusUI() {
+      const botDot = document.getElementById('bot-turn-dot');
+      const botCount = document.getElementById('bot-card-count');
+      const botMsg = document.getElementById('bot-action-text');
+      const botRow = document.getElementById('bot-cards-row');
+
+      if (botDot) {
+        botDot.classList.toggle('hidden', !(GameState.turn === 'bot' && GameState.phase !== 'round_over'));
+      }
+      if (botCount) botCount.textContent = `${GameState.botCards.length} Kartu`;
+      if (botMsg) botMsg.textContent = GameState.botActionMsg;
+
+      if (botRow) {
+        botRow.innerHTML = '';
+        for (let i = 0; i < GameState.botCards.length; i++) {
+          const back = document.createElement('div');
+          back.className = 'bot-card-back card-back';
+          botRow.appendChild(back);
+        }
+      }
+    }
+
+    function updateTurnBanner() {
+      const banner = document.getElementById('turn-banner');
+      const dot = document.getElementById('turn-dot');
+      const text = document.getElementById('turn-text');
+      if (!banner || !dot || !text) return;
+
+      banner.className = 'mb-3 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide shadow-md border flex items-center gap-2 text-center';
+
+      if (GameState.phase === 'round_over') {
+        banner.classList.add('bg-slate-900/90', 'border-amber-400/50', 'text-amber-200');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+        text.textContent = `Ronde ${GameState.round} selesai`;
+      } else if (GameState.turn === 'player' && GameState.phase === 'draw') {
+        banner.classList.add('bg-amber-500/20', 'border-amber-400/70', 'text-amber-200');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0';
+        text.textContent = 'Giliran Anda: Ambil 1 kartu dari Dek Sisa atau Buangan';
+      } else if (GameState.turn === 'player' && GameState.phase === 'discard') {
+        banner.classList.add('bg-emerald-500/20', 'border-emerald-400/70', 'text-emerald-200');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0';
+        text.textContent = 'Giliran Anda (14 kartu): Atur kartu lalu buang 1 atau Tutup & Menang';
+      } else {
+        banner.classList.add('bg-slate-900/80', 'border-white/20', 'text-slate-200');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse shrink-0';
+        text.textContent = 'Giliran Bot Remi AI — mohon tunggu...';
+      }
+    }
+
+    function renderCenterPiles() {
+      const deckBtn = document.getElementById('closed-deck-btn');
+      const deckBadge = document.getElementById('deck-count-badge');
+      const deckTag = document.getElementById('deck-draw-tag');
+      const discardZone = document.getElementById('discard-pile-zone');
+      const discardCount = document.getElementById('discard-count');
+
+      const canDraw = (GameState.turn === 'player' && GameState.phase === 'draw');
+
+      if (deckBadge) deckBadge.textContent = GameState.deck.length;
+      if (deckBtn) deckBtn.classList.toggle('draw-highlight', canDraw && GameState.deck.length > 0);
+      if (deckTag) deckTag.classList.toggle('hidden', !(canDraw && GameState.deck.length > 0));
+      if (discardCount) discardCount.textContent = GameState.discardPile.length;
+
+      if (discardZone) {
+        discardZone.innerHTML = '';
+        discardZone.classList.toggle('draw-highlight', canDraw && GameState.discardPile.length > 0);
+
+        if (GameState.discardPile.length === 0) {
+          discardZone.innerHTML = `
+            <div class="text-center px-2">
+              <div class="text-lg opacity-50">🃏</div>
+              <div class="text-[10px] text-white/50 font-semibold leading-tight mt-0.5">Kosong</div>
+            </div>
+          `;
+        } else {
+          const topCard = GameState.discardPile[GameState.discardPile.length - 1];
+          const cardEl = createCardElement(topCard, { selectable: false });
+          cardEl.style.cursor = canDraw ? 'pointer' : 'default';
+          cardEl.style.width = '100%';
+          cardEl.style.height = '100%';
+          discardZone.appendChild(cardEl);
+
+          if (canDraw) {
+            const tag = document.createElement('span');
+            tag.className = 'absolute -bottom-2.5 bg-emerald-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full shadow-md whitespace-nowrap pointer-events-none';
+            tag.textContent = 'TAP AMBIL';
+            discardZone.appendChild(tag);
+          }
+        }
+      }
+    }
+
+    function renderChecklist(evalRes) {
+      const elP4 = document.getElementById('chk-pure4');
+      const elP3 = document.getElementById('chk-pure3');
+      const elT3 = document.getElementById('chk-total3');
+      const countEl = document.getElementById('player-card-count');
+      const deadwoodEl = document.getElementById('deadwood-badge');
+
+      const okClass = 'px-2.5 py-1 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-400/60';
+      const noClass = 'px-2.5 py-1 rounded-full bg-slate-900/90 text-rose-300 border border-rose-500/40';
+
+      if (elP4) {
+        elP4.className = evalRes.hasPure4 ? okClass : noClass;
+        elP4.textContent = `${evalRes.hasPure4 ? '✓' : '○'} 4 Dasar Murni (${evalRes.pure4Count}/1)`;
+      }
+      if (elP3) {
+        elP3.className = evalRes.hasPure3 ? okClass : noClass;
+        elP3.textContent = `${evalRes.hasPure3 ? '✓' : '○'} 3 Dasar Murni (${evalRes.pure3Count}/1+)`;
+      }
+      if (elT3) {
+        elT3.className = evalRes.hasThreeThrees ? okClass : noClass;
+        elT3.textContent = `${evalRes.hasThreeThrees ? '✓' : '○'} Total 3 Dasar (${evalRes.total3Count}/3)`;
+      }
+
+      if (countEl) countEl.textContent = evalRes.totalCards;
+      if (deadwoodEl) {
+        deadwoodEl.textContent = `Kartu Mati: ${evalRes.deadwoodPoints} pt`;
+        deadwoodEl.className = evalRes.deadwoodPoints === 0
+          ? 'px-2.5 py-1 rounded-full bg-emerald-950/95 border border-emerald-400/60 text-emerald-300 font-extrabold'
+          : 'px-2.5 py-1 rounded-full bg-slate-900/95 border border-amber-400/40 text-amber-300 font-extrabold';
+      }
+    }
+
+    function renderPlayerGroups(evalRes) {
+      const container = document.getElementById('player-groups-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const selectedLoc = GameState.selectedCardId ? findCardLocation(GameState.selectedCardId) : null;
+
+      GameState.playerGroups.forEach((group, gIdx) => {
+        const ev = evalRes.groupEvals[gIdx] || validateGroup(group, GameState.settings);
+
+        const pod = document.createElement('div');
+        pod.className = 'group-pod flex flex-col items-center gap-1.5';
+        pod.dataset.groupIdx = String(gIdx);
+
+        // Pita label validasi real-time di atas grup
+        const badge = document.createElement('div');
+        if (ev.type === 'PURE_4' || ev.type === 'PURE_3') {
+          badge.className = 'text-[10px] sm:text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600/90 text-white border border-emerald-300/60 shadow-sm whitespace-nowrap';
+        } else if (ev.type === 'IMPURE_3') {
+          badge.className = 'text-[10px] sm:text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-600/90 text-white border border-sky-300/60 shadow-sm whitespace-nowrap';
+        } else {
+          badge.className = 'text-[10px] sm:text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-950/95 text-rose-200 border border-rose-500/50 whitespace-nowrap';
+        }
+        badge.textContent = ev.label;
+        pod.appendChild(badge);
+
+        // Baris kartu dalam grup
+        const row = document.createElement('div');
+        row.className = 'group-cards-row flex items-center justify-center pt-1';
+        group.forEach((card, cIdx) => {
+          const cardEl = createCardElement(card, { selectable: true, groupIdx: gIdx, cardIdx: cIdx });
+          row.appendChild(cardEl);
+        });
+        pod.appendChild(row);
+
+        // Alasan singkat jika grup belum valid
+        if (!ev.valid && ev.reason) {
+          const reasonEl = document.createElement('div');
+          reasonEl.className = 'text-[10px] text-rose-200/90 max-w-[185px] text-center leading-tight';
+          reasonEl.textContent = ev.reason;
+          pod.appendChild(reasonEl);
+        }
+
+        // Tombol cepat "+ Taruh Sini" jika 1 kartu dari grup lain sedang dipegang
+        if (selectedLoc && selectedLoc.groupIdx !== gIdx && GameState.phase !== 'round_over') {
+          const moveHereBtn = document.createElement('button');
+          moveHereBtn.className = 'mt-0.5 px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 active:scale-95 text-amber-200 border border-amber-400/50 text-[10px] font-extrabold transition';
+          moveHereBtn.textContent = '+ Taruh Sini';
+          moveHereBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            moveCardToGroupAtIndex(GameState.selectedCardId, gIdx, group.length);
+          });
+          pod.appendChild(moveHereBtn);
+        }
+
+        container.appendChild(pod);
+      });
+
+      // Zona Drop "+ Grup Baru" di ujung kanan
+      if (GameState.phase !== 'round_over') {
+        const newZone = document.createElement('div');
+        newZone.className = 'new-group-dropzone';
+        newZone.innerHTML = `
+          <span class="text-xl text-amber-300 font-black leading-none">+</span>
+          <span class="text-[10px] sm:text-[11px] font-bold text-amber-200 mt-1 leading-tight">Grup Baru</span>
+          <span class="text-[9px] text-slate-300/75 mt-0.5 leading-tight">${selectedLoc ? 'Tap / Geser' : 'Geser ke sini'}</span>
+        `;
+        newZone.addEventListener('click', () => {
+          if (GameState.selectedCardId) {
+            moveCardToNewGroup(GameState.selectedCardId);
+          } else {
+            showToast('Pilih 1 kartu atau seret kartu ke sini untuk membuat grup baru.', 'sky');
+          }
+        });
+        container.appendChild(newZone);
+      }
+    }
+
+    function renderActionButtons() {
+      const hasSel = GameState.selectedCardId !== null;
+      const isActiveRound = GameState.phase !== 'round_over';
+      const canDiscard = (GameState.turn === 'player' && GameState.phase === 'discard' && hasSel);
+
+      const btnLeft = document.getElementById('btn-move-left');
+      const btnRight = document.getElementById('btn-move-right');
+      const btnNewGrp = document.getElementById('btn-new-group');
+      const btnDiscard = document.getElementById('btn-discard');
+      const btnDeclare = document.getElementById('btn-declare');
+      const finishSlot = document.getElementById('finish-slot-btn');
+
+      if (btnLeft) btnLeft.disabled = !(hasSel && isActiveRound);
+      if (btnRight) btnRight.disabled = !(hasSel && isActiveRound);
+      if (btnNewGrp) btnNewGrp.disabled = !(hasSel && isActiveRound);
+      if (btnDiscard) btnDiscard.disabled = !canDiscard;
+      if (btnDeclare) btnDeclare.disabled = !canDiscard;
+
+      // Cek apakah kartu terpilih bisa langsung menutup & menang
+      const readyToWin = canDiscard && simulateDeclareWithCard(GameState.selectedCardId).canDeclare;
+      if (btnDeclare) btnDeclare.classList.toggle('declare-ready-glow', readyToWin);
+      if (finishSlot) finishSlot.classList.toggle('declare-ready-glow', readyToWin);
+    }
+
+    function renderHeaderAndRules() {
+      document.getElementById('hdr-round').textContent = `Ronde ${GameState.round}`;
+      document.getElementById('hdr-player-wins').textContent = GameState.wins.player;
+      document.getElementById('hdr-player-pts').textContent = GameState.totalDeadwood.player;
+      document.getElementById('hdr-bot-wins').textContent = GameState.wins.bot;
+      document.getElementById('hdr-bot-pts').textContent = GameState.totalDeadwood.bot;
+
+      const s = GameState.settings;
+      const deckLabel = s.useJokers ? 'Dek 54 (2 Joker)' : 'Dek 52';
+      const ind = document.getElementById('active-rules-indicator');
+      if (ind) {
+        ind.textContent = `${deckLabel} • Set: ${s.allowSets ? 'ON' : 'OFF'} • Beda Simbol: ${s.allowMixedSuitSeq ? 'ON' : 'OFF'}`;
+      }
+    }
+
+    function updateUI() {
+      const evalRes = evaluateHandGroups(GameState.playerGroups, GameState.settings);
+      renderHeaderAndRules();
+      updateBotStatusUI();
+      updateTurnBanner();
+      renderCenterPiles();
+      renderChecklist(evalRes);
+      renderPlayerGroups(evalRes);
+      renderActionButtons();
+    }
+
+    // --- 11. MODAL AKHIR RONDE, RIWAYAT, PANDUAN & TOAST ---
+
+    function renderEndGroupsHTML(groups, evalRes) {
+      return groups.map((g, idx) => {
+        const ev = evalRes.groupEvals[idx] || validateGroup(g, GameState.settings);
+        const badgeCls = (ev.type === 'PURE_4' || ev.type === 'PURE_3')
+          ? 'bg-emerald-600/90 text-white'
+          : (ev.type === 'IMPURE_3' ? 'bg-sky-600/90 text-white' : 'bg-rose-900/90 text-rose-200');
+        const ordered = ev.valid ? orderValidGroup(g) : g;
+        return `
+          <div class="bg-slate-900/80 border border-white/10 rounded-xl p-2 flex flex-col items-center gap-1.5">
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeCls}">${ev.label}</span>
+            <div class="flex gap-1">${ordered.map(c => createMiniCardHTML(c)).join('')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRoundEndModal(data) {
+      const { winner, finishCard, playerRoundPts, botRoundPts, playerGroups, playerEval, botGroups, botEval } = data;
+      const isPlayerWin = (winner === 'player');
+
+      const header = document.getElementById('round-end-header');
+      header.className = isPlayerWin
+        ? 'px-5 py-4 bg-gradient-to-r from-emerald-900 to-teal-900 border-b border-white/15 flex items-center justify-between gap-3'
+        : 'px-5 py-4 bg-gradient-to-r from-rose-950 to-slate-900 border-b border-white/15 flex items-center justify-between gap-3';
+
+      document.getElementById('round-end-title').textContent = isPlayerWin
+        ? `Anda Menang Ronde ${GameState.round}!`
+        : `Bot Menang Ronde ${GameState.round}`;
+      document.getElementById('round-end-subtitle').textContent = isPlayerWin
+        ? `Susunan 4 Dasar Murni + 3 Dasar lengkap! Kartu penutup: ${formatCardShort(finishCard)}.`
+        : `Bot berhasil menutup dengan kartu ${formatCardShort(finishCard)}. Coba balas di ronde berikutnya!`;
+      document.getElementById('round-end-emoji').textContent = isPlayerWin ? '🏆' : '🤖';
+
+      document.getElementById('end-player-wins').textContent = GameState.wins.player;
+      document.getElementById('end-player-round-pts').textContent = `+${playerRoundPts} pt`;
+      document.getElementById('end-player-round-pts').className = playerRoundPts === 0 ? 'text-emerald-400' : 'text-rose-400';
+      document.getElementById('end-player-total-pts').textContent = `${GameState.totalDeadwood.player} pt`;
+
+      document.getElementById('end-bot-wins').textContent = GameState.wins.bot;
+      document.getElementById('end-bot-round-pts').textContent = `+${botRoundPts} pt`;
+      document.getElementById('end-bot-round-pts').className = botRoundPts === 0 ? 'text-emerald-400' : 'text-rose-400';
+      document.getElementById('end-bot-total-pts').textContent = `${GameState.totalDeadwood.bot} pt`;
+
+      document.getElementById('end-player-note').textContent = isPlayerWin
+        ? '✓ Valid Menang (0 pt)'
+        : `Kartu Mati: ${playerRoundPts} pt${playerEval.hasAnyPure ? '' : ' (Belum ada grup Murni)'}`;
+      document.getElementById('end-bot-note').textContent = !isPlayerWin
+        ? '✓ Valid Menang (0 pt)'
+        : `Kartu Mati: ${botRoundPts} pt${botEval.hasAnyPure ? '' : ' (Belum ada grup Murni)'}`;
+
+      document.getElementById('end-player-groups').innerHTML = renderEndGroupsHTML(playerGroups, playerEval);
+      document.getElementById('end-bot-groups').innerHTML = renderEndGroupsHTML(botGroups, botEval);
+
+      openModal('modal-round-end');
+    }
+
+    function renderDiscardHistory() {
+      const grid = document.getElementById('history-cards-grid');
+      if (!grid) return;
+      if (GameState.discardPile.length === 0) {
+        grid.innerHTML = '<p class="text-xs text-slate-400">Belum ada kartu yang dibuang pada ronde ini.</p>';
+        return;
+      }
+      const reversed = [...GameState.discardPile].reverse();
+      grid.innerHTML = reversed.map((c, idx) => `
+        <div class="flex flex-col items-center gap-0.5">
+          ${createMiniCardHTML(c)}
+          ${idx === 0 ? '<span class="text-[9px] font-bold text-amber-300">Teratas</span>' : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderVisualExamples() {
+      const mk = (suit, rank) => createMiniCardHTML({ suit, rank, isJoker: false });
+      const sets = {
+        'vis-pure4-face': [mk('S', 11), mk('S', 12), mk('S', 13), mk('S', 14)],
+        'vis-pure3-num':  [mk('D', 6), mk('D', 7), mk('D', 8)],
+        'vis-impure3-mix':[mk('S', 7), mk('H', 7), mk('D', 7)],
+        'vis-bad-10j':    [mk('C', 10), mk('C', 11), mk('C', 12), mk('C', 13)],
+        'vis-bad-a23':    [mk('H', 14), mk('H', 2), mk('H', 3)],
+        'vis-bad-4mix':   [mk('S', 4), mk('H', 5), mk('D', 6), mk('C', 7)]
+      };
+      for (const [id, htmlArr] of Object.entries(sets)) {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = htmlArr.join('');
+      }
+    }
+
+    function showToast(message, tone = 'amber') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        emerald: 'bg-emerald-950/95 border-emerald-400/70 text-emerald-100',
+        amber: 'bg-amber-950/95 border-amber-400/70 text-amber-100',
+        rose: 'bg-rose-950/95 border-rose-400/70 text-rose-100',
+        sky: 'bg-sky-950/95 border-sky-400/70 text-sky-100'
+      };
+
+      const item = document.createElement('div');
+      item.className = `toast-item px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold shadow-xl backdrop-blur-md text-center ${styles[tone] || styles.amber}`;
+      item.textContent = message;
+      container.appendChild(item);
+
+      // Batasi maksimal 2 toast bersamaan agar layar tetap lega
+      while (container.children.length > 2) {
+        container.removeChild(container.firstChild);
+      }
+
+      setTimeout(() => {
+        item.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+        item.style.opacity = '0';
+        item.style.transform = 'translateY(-8px)';
+        setTimeout(() => {
+          if (item.parentNode) item.parentNode.removeChild(item);
+        }, 260);
+      }, 2500);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('[id^="modal-"]').forEach(m => m.classList.add('hidden'));
+    }
+
+    // --- 12. BINDING EVENT TOMBOL & INISIALISASI ---
+
+    function bindEvents() {
+      // Dek & Buangan
+      document.getElementById('closed-deck-btn').addEventListener('click', playerDrawFromDeck);
+      document.getElementById('discard-pile-zone').addEventListener('click', () => {
+        if (GameState.turn === 'player' && GameState.phase === 'draw') {
+          playerDrawFromDiscard();
+        } else if (GameState.turn === 'player' && GameState.phase === 'discard' && GameState.selectedCardId) {
+          playerDiscardCard(GameState.selectedCardId);
+        }
+      });
+
+      // Slot Tutup & Tombol Aksi
+      document.getElementById('finish-slot-btn').addEventListener('click', () => {
+        playerAttemptDeclare(GameState.selectedCardId);
+      });
+      document.getElementById('btn-move-left').addEventListener('click', () => nudgeSelectedCard(-1));
+      document.getElementById('btn-move-right').addEventListener('click', () => nudgeSelectedCard(1));
+      document.getElementById('btn-new-group').addEventListener('click', () => {
+        if (GameState.selectedCardId) moveCardToNewGroup(GameState.selectedCardId);
+      });
+      document.getElementById('btn-auto-sort').addEventListener('click', playerAutoSort);
+      document.getElementById('btn-discard').addEventListener('click', () => {
+        playerDiscardCard(GameState.selectedCardId);
+      });
+      document.getElementById('btn-declare').addEventListener('click', () => {
+        playerAttemptDeclare(GameState.selectedCardId);
+      });
+
+      // Header & Modal
+      document.getElementById('btn-rules').addEventListener('click', () => openModal('modal-rules'));
+      document.getElementById('btn-settings').addEventListener('click', () => openModal('modal-settings'));
+      document.getElementById('btn-new-round').addEventListener('click', () => {
+        GameState.round += 1;
+        startNewRound(false);
+      });
+      document.getElementById('btn-discard-history').addEventListener('click', () => {
+        renderDiscardHistory();
+        openModal('modal-history');
+      });
+
+      // Tutup modal via tombol ✕ atau klik backdrop
+      document.querySelectorAll('.modal-close').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.target);
+          if (target) target.classList.add('hidden');
+        });
+      });
+      document.querySelectorAll('[id^="modal-"]').forEach(modal => {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal && modal.id !== 'modal-round-end') {
+            modal.classList.add('hidden');
+          }
+        });
+      });
+
+      // Pengaturan (Toggle Aturan)
+      document.getElementById('opt-jokers').addEventListener('change', (e) => {
+        GameState.settings.useJokers = e.target.checked;
+        renderHeaderAndRules();
+        showToast(
+          e.target.checked
+            ? '2 Kartu Joker Badut diaktifkan (berlaku mulai ronde baru).'
+            : 'Dek kembali ke 52 kartu standar (berlaku mulai ronde baru).',
+          'sky'
+        );
+      });
+      document.getElementById('opt-sets').addEventListener('change', (e) => {
+        GameState.settings.allowSets = e.target.checked;
+        updateUI();
+      });
+      document.getElementById('opt-mixed-seq').addEventListener('change', (e) => {
+        GameState.settings.allowMixedSuitSeq = e.target.checked;
+        updateUI();
+      });
+      document.getElementById('opt-sound').addEventListener('change', (e) => {
+        GameState.settings.sound = e.target.checked;
+      });
+
+      // Reset & Ronde Berikutnya
+      document.getElementById('btn-reset-match').addEventListener('click', () => startNewRound(true));
+      document.getElementById('btn-end-reset').addEventListener('click', () => startNewRound(true));
+      document.getElementById('btn-next-round').addEventListener('click', () => {
+        GameState.round += 1;
+        startNewRound(false);
+      });
+    }
+
+    // Mulai game saat dokumen siap
+    renderVisualExamples();
+    bindEvents();
+    startNewRound(true);
+  </script>
+</body>
+</html>

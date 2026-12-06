@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#136841" />
+      <stop offset="100%" stop-color="#042114" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="100%" stop-color="#ca8a04" />
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="40" fill="url(#bg)" />
+  <rect x="10" y="10" width="172" height="172" rx="32" fill="none" stroke="url(#gold)" stroke-width="5" />
+  <g transform="translate(36, 26) rotate(-8 60 70)">
+    <rect x="6" y="6" width="84" height="122" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3" />
+    <text x="18" y="34" font-family="Inter, sans-serif" font-weight="900" font-size="22" fill="#dc2626">A</text>
+    <text x="18" y="54" font-family="Inter, sans-serif" font-size="20" fill="#dc2626">♥</text>
+  </g>
+  <g transform="translate(68, 34) rotate(8 42 61)">
+    <rect x="0" y="0" width="84" height="122" rx="12" fill="#ffffff" stroke="url(#gold)" stroke-width="4" />
+    <text x="12" y="28" font-family="Inter, sans-serif" font-weight="900" font-size="22" fill="#0f172a">K</text>
+    <text x="42" y="76" text-anchor="middle" font-family="Inter, sans-serif" font-size="44" fill="#0f172a">♠</text>
+  </g>
+</svg>

@@ -1,0 +1,24 @@
+{
+  "name": "Remi Nusantara: 3 & 4 Dasar",
+  "short_name": "Remi 3&4 Dasar",
+  "description": "Game kartu Remi Indonesia 3 Dasar & 4 Dasar (Jalur KQJ–AS tanpa 10), Mobile-First Landscape.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#042114",
+  "theme_color": "#0a4128",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

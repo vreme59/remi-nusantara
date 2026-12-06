@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Card, ClientViewState, NormalSuit, Rank } from '../../shared/types';
+import { RoomManager } from '../roomEngine';
+
+function mk(suit: NormalSuit, rank: Rank, id: string): Card {
+  return { id, suit, rank, isJoker: false };
+}
+
+function setupHarness() {
+  const statesBySocket = new Map<string, ClientViewState>();
+  const errorsBySocket = new Map<string, string[]>();
+
+  const manager = new RoomManager(
+    {
+      onStateSync: (_code, socketId, state) => {
+        statesBySocket.set(socketId, state);
+      },
+      onBroadcastAnimation: () => {},
+      onErrorToast: (socketId, err) => {
+        const list = errorsBySocket.get(socketId) ?? [];
+        list.push(err.code);
+        errorsBySocket.set(socketId, list);
+      },
+    },
+    { botTurnDelayMs: 10, reconnectGraceMs: 5000 }
+  );
+
+  return { manager, statesBySocket, errorsBySocket };
+}
+
+describe('RoomManager authoritative multiplayer engine', () => {
+  it('deals 1 deck for 2 players (14 + 13 + 27 = 54) and hides opponent hands (anti-cheat)', () => {
+    const { manager, statesBySocket } = setupHarness();
+    const room = manager.createRoom({
+      socketId: 'sock-a',
+      sessionToken: 'tok-a',
+      name: 'Andi',
+      avatarId: '😎',
+      settings: { maxPlayers: 2, useJokers: true },
+    });
+
+    manager.joinRoom({
+      roomCode: room.roomCode,
+      socketId: 'sock-b',
+      sessionToken: 'tok-b',
+      name: 'Budi',
+      avatarId: '🐯',
+    });
+
+    manager.startGame('sock-a');
+
+    const viewA = statesBySocket.get('sock-a')!;
+    const viewB = statesBySocket.get('sock-b')!;
+
+    expect(viewA.status).toBe('playing');
+    expect(viewA.myHand).toHaveLength(14);
+    expect(viewB.myHand).toHaveLength(13);
+    expect(viewA.deckCount).toBe(27); // 54 - 14 - 13 = 27
+    expect(viewA.revealedHands).toBeUndefined();
+
+    // Anti-cheat: Andi tidak pernah menerima kartu milik Budi
+    const bIds = new Set(viewB.myHand.map((c) => c.id));
+    for (const c of viewA.myHand) {
+      expect(bIds.has(c.id)).toBe(false);
+    }
+  });
+
+  it('deals 2 decks for 3-4 players (104/108 cards)', () => {
+    const { manager, statesBySocket } = setupHarness();
+    const room = manager.createRoom({
+      socketId: 'sock-1',
+      sessionToken: 'tok-1',
+      name: 'Host',
+      avatarId: '👑',
+      settings: { maxPlayers: 4, useJokers: true },
+    });
+    manager.addBot('sock-1');
+    manager.addBot('sock-1');
+    manager.addBot('sock-1');
+    manager.startGame('sock-1');
+
+    const view = statesBySocket.get('sock-1')!;
+    expect(view.players).toHaveLength(4);
+    expect(view.myHand).toHaveLength(14);
+    // 2 decks with jokers = 108; dealt = 14 + 13 + 13 + 13 = 53; remaining = 55
+    expect(view.deckCount).toBe(55);
+  });
+
+  it('enforces anti-stall and strict Ace/Joker closing card validation on DECLARE_WIN', () => {
+    const { manager, statesBySocket, errorsBySocket } = setupHarness();
+    const room = manager.createRoom({
+      socketId: 'sock-a',
+      sessionToken: 'tok-a',
+      name: 'Andi',
+      avatarId: '😎',
+    });
+    manager.joinRoom({
+      roomCode: room.roomCode,
+      socketId: 'sock-b',
+      sessionToken: 'tok-b',
+      name: 'Budi',
+      avatarId: '🦊',
+    });
+    manager.startGame('sock-a');
+
+    // Inject known hand for Andi (13 valid cards + non-closing 5♦)
+    const nonCloser = mk('D', 5, 'non-closer');
+    const valid13 = [
+      mk('S', 6, 's6'),
+      mk('S', 7, 's7'),
+      mk('S', 8, 's8'),
+      mk('S', 9, 's9'),
+      mk('H', 11, 'hj'),
+      mk('C', 11, 'cj'),
+      mk('D', 11, 'dj'),
+      mk('H', 14, 'ha'),
+      mk('H', 2, 'h2'),
+      mk('H', 3, 'h3'),
+      mk('C', 5, 'c5'),
+      mk('C', 6, 'c6'),
+      mk('C', 7, 'c7'),
+    ];
+    room.hands.set('tok-a', [...valid13, nonCloser]);
+
+    // 1) Coba DECLARE_WIN dengan 5♦ -> wajib DITOLAK server!
+    const badDeclare = manager.declareWin('sock-a', nonCloser.id, [
+      ['s6', 's7', 's8', 's9'],
+      ['hj', 'cj', 'dj'],
+      ['ha', 'h2', 'h3'],
+      ['c5', 'c6', 'c7'],
+    ]);
+    expect(badDeclare).toBe(false);
+    expect(errorsBySocket.get('sock-a')).toContain('INVALID_DECLARE');
+    expect(room.status).toBe('playing');
+
+    // 2) Ganti kartu ke-14 dengan A♠ -> DECLARE_WIN wajib SAH & reveal hands!
+    const aceCloser = mk('S', 14, 'ace-closer');
+    room.hands.set('tok-a', [...valid13, aceCloser]);
+    const okDeclare = manager.declareWin('sock-a', aceCloser.id, [
+      ['s6', 's7', 's8', 's9'],
+      ['hj', 'cj', 'dj'],
+      ['ha', 'h2', 'h3'],
+      ['c5', 'c6', 'c7'],
+    ]);
+    expect(okDeclare).toBe(true);
+    expect(room.status).toBe('round_end');
+    const endView = statesBySocket.get('sock-a')!;
+    expect(endView.revealedHands).toBeDefined();
+    expect(endView.roundWinnerId).toBe('tok-a');
+
+    // 3) Rematch 1 klik -> mulai ronde 2, giliran 14 kartu berpindah ke Budi
+    manager.requestRematch('sock-a');
+    expect(room.status).toBe('playing');
+    expect(room.roundNumber).toBe(2);
+    expect(statesBySocket.get('sock-b')!.myHand).toHaveLength(14);
+    expect(statesBySocket.get('sock-a')!.myHand).toHaveLength(13);
+  });
+
+  it('supports Auto-Reconnect via sessionToken keeping hand intact', () => {
+    const { manager, statesBySocket } = setupHarness();
+    const room = manager.createRoom({
+      socketId: 'sock-a1',
+      sessionToken: 'tok-a',
+      name: 'Andi',
+      avatarId: '😎',
+    });
+    manager.joinRoom({
+      roomCode: room.roomCode,
+      socketId: 'sock-b1',
+      sessionToken: 'tok-b',
+      name: 'Budi',
+      avatarId: '🐯',
+    });
+    manager.startGame('sock-a1');
+
+    const originalHandIds = statesBySocket.get('sock-b1')!.myHand.map((c) => c.id);
+
+    // Budi putus sinyal
+    manager.handleDisconnect('sock-b1');
+    expect(room.players[1].isConnected).toBe(false);
+
+    // Budi reconnect dengan socket baru & sessionToken sama
+    const reconnected = manager.joinRoom({
+      roomCode: room.roomCode,
+      socketId: 'sock-b2',
+      sessionToken: 'tok-b',
+      name: 'Budi',
+      avatarId: '🐯',
+    });
+    expect(reconnected).toBe(true);
+    expect(room.players[1].isConnected).toBe(true);
+    expect(statesBySocket.get('sock-b2')!.myHand.map((c) => c.id)).toEqual(originalHandIds);
+  });
+});
