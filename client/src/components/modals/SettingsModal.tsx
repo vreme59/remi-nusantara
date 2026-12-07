@@ -204,25 +204,9 @@ export const SettingsModal: React.FC = () => {
             />
           </label>
 
-          <label
-            className={`flex items-start justify-between gap-3 p-2.5 rounded-xl bg-slate-800/75 border border-white/10 ${
-              isOnline ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
-            }`}
-          >
-            <div>
-              <div className="font-bold text-white">Tidak Murni: Urutan Beda Simbol</div>
-              <div className="text-[11px] text-slate-400">
-                Izinkan urutan dalam satu jalur dengan simbol berbeda (misal 4♠ 5♥ 6♦).
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              disabled={isOnline}
-              checked={activeRules.allowMixedSuitSeq}
-              onChange={(e) => updateSettings({ allowMixedSuitSeq: e.target.checked })}
-              className="w-5 h-5 accent-sky-400 shrink-0"
-            />
-          </label>
+          <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-[11px] text-rose-200">
+            <b>Aturan Ketat:</b> Urutan 3 Dasar &amp; 4 Dasar <b>WAJIB 1 simbol yang sama</b> (tidak boleh beda simbol, termasuk saat memakai Joker).
+          </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <label className="flex items-center justify-between gap-2 cursor-pointer p-2.5 rounded-xl bg-slate-800/75 border border-white/10">

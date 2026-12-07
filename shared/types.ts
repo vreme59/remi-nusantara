@@ -24,7 +24,7 @@ export interface GameRuleSettings {
 export const DEFAULT_RULE_SETTINGS: GameRuleSettings = {
   useJokers: true,
   allowSets: true,
-  allowMixedSuitSeq: true,
+  allowMixedSuitSeq: false,
 };
 
 export type GroupType = 'EMPTY' | 'PURE_4' | 'PURE_3' | 'IMPURE_3' | 'INVALID';

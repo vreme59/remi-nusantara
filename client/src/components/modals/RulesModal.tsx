@@ -73,8 +73,9 @@ export const RulesModal: React.FC = () => {
               <b>J–Q–K</b> (jika memakai As wajib lengkap 4 Dasar <b>J–Q–K–A</b>).
             </p>
             <p className="mt-1 text-rose-300 font-bold">
-              ⛔ DILARANG: <b>Q–K–A</b> sebagai 3 Dasar, lintas batas <b>10–J–Q / 10–J–Q–K</b>, dan
-              melingkar <b>K–A–2 / Q–K–A–2</b> otomatis ditolak!
+              ⛔ DILARANG: Urutan <b>beda simbol</b> (misal 2♦–3♠–4♠ atau 6♠+Joker+8♥),{' '}
+              <b>Q–K–A</b> sebagai 3 Dasar, lintas batas <b>10–J–Q / 10–J–Q–K</b>, dan melingkar{' '}
+              <b>K–A–2 / Q–K–A–2</b> otomatis ditolak!
             </p>
           </div>
 
@@ -92,7 +93,8 @@ export const RulesModal: React.FC = () => {
               </li>
               <li>
                 <b>2 Grup 3 Dasar Sisanya:</b> Boleh Murni atau Tidak Murni (Set/Tris angka sama,
-                Urutan beda simbol, atau Joker jika diaktifkan).
+                atau urutan <b>simbol sama + Joker</b> jika aktif — urutan 3 &amp; 4 Dasar tetap
+                wajib 1 simbol).
               </li>
               <li>
                 <b>Kartu ke-14 (Penutup) WAJIB As (A) atau Joker:</b> Menaruh penutup di{' '}

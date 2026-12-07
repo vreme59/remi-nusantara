@@ -359,7 +359,7 @@ export const LobbyScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5 pt-1 text-[10px] sm:text-[11px]">
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 text-[10px] sm:text-[11px]">
                     <button
                       disabled={!isHost}
                       onClick={() =>
@@ -390,23 +390,7 @@ export const LobbyScreen: React.FC = () => {
                           : 'bg-slate-900 border-white/10 text-slate-400',
                       ].join(' ')}
                     >
-                      Set {onlineView.settings.allowSets ? 'ON' : 'OFF'}
-                    </button>
-                    <button
-                      disabled={!isHost}
-                      onClick={() =>
-                        multiplayerClient.updateRoomSettings({
-                          allowMixedSuitSeq: !onlineView.settings.allowMixedSuitSeq,
-                        })
-                      }
-                      className={[
-                        'px-2 py-1.5 rounded-lg font-bold border text-center',
-                        onlineView.settings.allowMixedSuitSeq
-                          ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
-                          : 'bg-slate-900 border-white/10 text-slate-400',
-                      ].join(' ')}
-                    >
-                      Campur {onlineView.settings.allowMixedSuitSeq ? 'ON' : 'OFF'}
+                      Set / Tris {onlineView.settings.allowSets ? 'ON' : 'OFF'}
                     </button>
                   </div>
                 </div>
@@ -537,7 +521,7 @@ export const LobbyScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1 text-[10px]">
+                  <div className="grid grid-cols-2 gap-1.5 text-[10px]">
                     <button
                       type="button"
                       onClick={() =>
@@ -550,7 +534,7 @@ export const LobbyScreen: React.FC = () => {
                           : 'bg-slate-900 border-white/10 text-slate-400',
                       ].join(' ')}
                     >
-                      Joker {draftSettings.useJokers ? 'ON' : 'OFF'}
+                      2 Joker {draftSettings.useJokers ? 'ON' : 'OFF'}
                     </button>
                     <button
                       type="button"
@@ -564,24 +548,7 @@ export const LobbyScreen: React.FC = () => {
                           : 'bg-slate-900 border-white/10 text-slate-400',
                       ].join(' ')}
                     >
-                      Set {draftSettings.allowSets ? 'ON' : 'OFF'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDraftSettings((prev) => ({
-                          ...prev,
-                          allowMixedSuitSeq: !prev.allowMixedSuitSeq,
-                        }))
-                      }
-                      className={[
-                        'py-1 rounded-lg font-bold border',
-                        draftSettings.allowMixedSuitSeq
-                          ? 'bg-sky-500/20 border-sky-400/55 text-sky-200'
-                          : 'bg-slate-900 border-white/10 text-slate-400',
-                      ].join(' ')}
-                    >
-                      Campur {draftSettings.allowMixedSuitSeq ? 'ON' : 'OFF'}
+                      Set / Tris {draftSettings.allowSets ? 'ON' : 'OFF'}
                     </button>
                   </div>
                 </div>

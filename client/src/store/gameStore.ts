@@ -213,12 +213,12 @@ function loadSavedPreferences(): UIPreferences {
   try {
     const rawV2 = localStorage.getItem('remi_nusantara_prefs_v2');
     if (rawV2) {
-      return { ...defaults, ...JSON.parse(rawV2) };
+      return { ...defaults, ...JSON.parse(rawV2), allowMixedSuitSeq: false };
     }
     const rawV1 = localStorage.getItem('remi_nusantara_prefs_v1');
     if (rawV1) {
       const parsed = JSON.parse(rawV1) as Partial<UIPreferences>;
-      return { ...defaults, ...parsed, useJokers: true };
+      return { ...defaults, ...parsed, useJokers: true, allowMixedSuitSeq: false };
     }
   } catch {
     // Ignore storage errors

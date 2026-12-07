@@ -174,6 +174,7 @@ export class RoomManager {
     const settings: RoomSettings = {
       ...DEFAULT_ROOM_SETTINGS,
       ...params.settings,
+      allowMixedSuitSeq: false,
     };
 
     const hostPlayer: ServerPlayer = {
@@ -329,7 +330,7 @@ export class RoomManager {
       return;
     }
 
-    room.settings = { ...room.settings, ...partial };
+    room.settings = { ...room.settings, ...partial, allowMixedSuitSeq: false };
     this.syncAllPlayers(room);
   }
 

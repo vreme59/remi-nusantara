@@ -147,7 +147,7 @@ export function createDeck(useJokers: boolean, numDecks: 1 | 2 = 1): Card[] {
  *   2) 3 DASAR TIDAK MURNI:
  *      - Urutan simbol sama + Joker (jika Joker ada, tetap satu jalur)
  *      - Set / Tris (angka sama beda simbol, jika allowSets ON)
- *      - Urutan beda simbol dalam satu jalur (jika allowMixedSuitSeq ON)
+ *   Urutan beda simbol (misal 2♦ 3♠ 4♠ atau 6♠ + Joker + 8♥) WAJIB DITOLAK!
  * - Selain 3 atau 4 kartu: BELUM VALID.
  */
 export function validateGroup(
@@ -319,24 +319,7 @@ export function validateGroup(
     }
   }
 
-  // 4) Cek 3 DASAR TIDAK MURNI: Urutan Beda Simbol (tetap wajib satu jalur!)
-  if (settings.allowMixedSuitSeq && sameTrack && uniqueRanks && naturals.length > 0) {
-    const minR = Math.min(...natRanks);
-    const maxR = Math.max(...natRanks);
-    if (maxR - minR + 1 <= 3) {
-      return {
-        valid: true,
-        type: 'IMPURE_3',
-        subType: 'MIXED_SEQ',
-        size: 3,
-        label: '★ TIDAK MURNI (Beda Simbol)',
-        reason: '',
-        points: 0,
-      };
-    }
-  }
-
-  // 5) Tidak Valid — deteksi alasan spesifik
+  // 4) Tidak Valid — deteksi alasan spesifik (Urutan beda simbol WAJIB DITOLAK!)
   let reason = 'Belum membentuk 3 Dasar';
   if (crossesTrack) {
     if (hasWrapAround) reason = 'Ditolak: Urutan tidak boleh melingkar K–A–2!';
@@ -350,13 +333,13 @@ export function validateGroup(
   ) {
     reason = 'Opsi Set/Tris sedang dimatikan di Pengaturan';
   } else if (
-    !settings.allowMixedSuitSeq &&
+    !allSameSuit &&
     sameTrack &&
     uniqueRanks &&
     naturals.length >= 2 &&
     Math.max(...natRanks) - Math.min(...natRanks) + 1 <= 3
   ) {
-    reason = 'Opsi Urutan Beda Simbol dimatikan di Pengaturan';
+    reason = 'Ditolak: Urutan 3 Dasar & 4 Dasar wajib simbol yang sama (tidak boleh beda simbol)!';
   }
 
   return {
@@ -681,59 +664,7 @@ export function findBestGrouping(
     }
   }
 
-  // 3) Kandidat MIXED_SEQ (3 kartu urut beda simbol dalam jalur yang sama — khusus J..K di gambar)
-  if (settings.allowMixedSuitSeq) {
-    for (const track of [TRACK_NUM, TRACK_FACE_3]) {
-      const byRank = new Map<number, number[]>();
-      for (const i of natIdxs) {
-        const r = getRankOnTrack(cards[i].rank, track);
-        if (r !== null) {
-          let list = byRank.get(r);
-          if (!list) {
-            list = [];
-            byRank.set(r, list);
-          }
-          list.push(i);
-        }
-      }
-      // 3 kartu natural berurutan (r, r+1, r+2)
-      for (let r = track.min; r <= track.max - 2; r++) {
-        const l0 = byRank.get(r);
-        const l1 = byRank.get(r + 1);
-        const l2 = byRank.get(r + 2);
-        if (l0 && l1 && l2) {
-          for (const i0 of l0) {
-            for (const i1 of l1) {
-              for (const i2 of l2) {
-                const sameS =
-                  cards[i0].suit === cards[i1].suit && cards[i1].suit === cards[i2].suit;
-                if (!sameS) addCand3([i0, i1, i2], 'MIXED_SEQ');
-              }
-            }
-          }
-        }
-      }
-      // 2 kartu natural dalam rentang <= 3 + 1 Joker
-      if (jokerIdxs.length > 0) {
-        for (let r = track.min; r <= track.max - 1; r++) {
-          const l0 = byRank.get(r);
-          if (!l0) continue;
-          for (const step of [1, 2]) {
-            if (r + step > track.max) continue;
-            const l1 = byRank.get(r + step);
-            if (!l1) continue;
-            for (const i0 of l0) {
-              for (const i1 of l1) {
-                if (cards[i0].suit !== cards[i1].suit) {
-                  for (const ji of jokerIdxs) addCand3([i0, i1, ji], 'MIXED_SEQ');
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  // Urutan 3 Dasar & 4 Dasar wajib simbol yang sama (tidak ada MIXED_SEQ beda simbol)
 
   const cand3List = Array.from(cand3Map.values()).sort((a, b) => {
     if (PRIO[b.kind] !== PRIO[a.kind]) return PRIO[b.kind] - PRIO[a.kind];

@@ -152,19 +152,23 @@ describe('validateGroup - Dual-Track Ace (A-10 dan J-Q-K-A terpisah)', () => {
     // Duplicate suit in Set must be rejected (2-deck edge case)
     expect(validateGroup([mk('S', 7, '1'), mk('S', 7, '2'), mk('D', 7)]).valid).toBe(false);
 
-    // Impure 3: Mixed suit sequence within track (A-2-3 & J-Q-K)
-    expect(validateGroup([mk('H', 14), mk('S', 2), mk('D', 3)])).toMatchObject({
-      valid: true,
-      type: 'IMPURE_3',
-      subType: 'MIXED_SEQ',
+    // Mixed-suit sequences (including with Joker) MUST ALWAYS BE REJECTED!
+    expect(validateGroup([mk('D', 2), mk('S', 3), mk('S', 4)]).valid).toBe(false);
+    expect(validateGroup([mk('H', 14), mk('S', 2), mk('D', 3)]).valid).toBe(false);
+    expect(validateGroup([mk('S', 11), mk('H', 12), mk('D', 13)]).valid).toBe(false);
+    expect(validateGroup([mk('S', 6), jkr(1), mk('H', 8)]).valid).toBe(false);
+    expect(validateGroup([mk('C', 14), mk('H', 2), jkr(1)]).valid).toBe(false);
+    const mixedErr = validateGroup([mk('D', 2), mk('S', 3), mk('S', 4)], {
+      useJokers: true,
+      allowSets: true,
+      allowMixedSuitSeq: true,
     });
-    expect(validateGroup([mk('S', 11), mk('H', 12), mk('D', 13)])).toMatchObject({
-      valid: true,
-      type: 'IMPURE_3',
-      subType: 'MIXED_SEQ',
-    });
+    expect(mixedErr.valid).toBe(false);
+    expect(mixedErr.reason).toBe(
+      'Ditolak: Urutan 3 Dasar & 4 Dasar wajib simbol yang sama (tidak boleh beda simbol)!'
+    );
 
-    // Impure 3: Joker sequence within track (A-JKR-3 & J-JKR-K)
+    // Impure 3: Joker sequence within track with SAME suit (A-JKR-3 & J-JKR-K)
     expect(validateGroup([mk('S', 14), jkr(1), mk('S', 3)])).toMatchObject({
       valid: true,
       type: 'IMPURE_3',
@@ -182,7 +186,7 @@ describe('validateGroup - Dual-Track Ace (A-10 dan J-Q-K-A terpisah)', () => {
     });
   });
 
-  it('respects allowSets and allowMixedSuitSeq settings flags', () => {
+  it('respects allowSets flag and enforces same-suit sequences strictly', () => {
     const strictOnlyPure: GameRuleSettings = {
       useJokers: false,
       allowSets: false,
@@ -205,10 +209,10 @@ describe('evaluateHandGroups - Syarat menang 4+3+3+3 (13 kartu)', () => {
   const pure4 = [mk('S', 11), mk('S', 12), mk('S', 13), mk('S', 14)];
   const pure3 = [mk('D', 6), mk('D', 7), mk('D', 8)];
   const impureSet = [mk('S', 7), mk('H', 7), mk('C', 7)];
-  const impureMix = [mk('C', 2), mk('D', 3), mk('H', 4)];
+  const impureJokerSeq = [mk('C', 2), jkr(1), mk('C', 4)];
 
-  it('allows winning with 1 PURE_4 + 1 PURE_3 + 2 IMPURE_3 (13 cards)', () => {
-    const res = evaluateHandGroups([pure4, pure3, impureSet, impureMix]);
+  it('allows winning with 1 PURE_4 + 1 PURE_3 + 2 IMPURE_3 (SET + same-suit Joker)', () => {
+    const res = evaluateHandGroups([pure4, pure3, impureSet, impureJokerSeq]);
     expect(res.canDeclare).toBe(true);
     expect(res.hasPure4).toBe(true);
     expect(res.hasPure3).toBe(true);
@@ -268,8 +272,8 @@ describe('evaluateHandGroups - Syarat menang 4+3+3+3 (13 kartu)', () => {
   });
 
   it('rejects winning if 4 Dasar is pure but there is NO 3 Dasar Murni', () => {
-    const impureMix2 = [mk('S', 2), mk('H', 3), mk('D', 4)];
-    const res = evaluateHandGroups([pure4, impureSet, impureMix, impureMix2]);
+    const impureSet2 = [mk('S', 2), mk('H', 2), mk('D', 2)];
+    const res = evaluateHandGroups([pure4, impureSet, impureJokerSeq, impureSet2]);
     expect(res.hasPure4).toBe(true);
     expect(res.hasPure3).toBe(false);
     expect(res.canDeclare).toBe(false);
@@ -277,7 +281,7 @@ describe('evaluateHandGroups - Syarat menang 4+3+3+3 (13 kartu)', () => {
 
   it('rejects winning if total cards != 13 (e.g., 14 cards before discard or 12 cards)', () => {
     const extraCardGroup = [mk('C', 9)];
-    const res14 = evaluateHandGroups([pure4, pure3, impureSet, impureMix, extraCardGroup]);
+    const res14 = evaluateHandGroups([pure4, pure3, impureSet, impureJokerSeq, extraCardGroup]);
     expect(res14.canDeclare).toBe(false);
   });
 
@@ -302,15 +306,15 @@ describe('evaluateHandGroups - Syarat menang 4+3+3+3 (13 kartu)', () => {
 });
 
 describe('findBestGrouping & orderValidGroup', () => {
-  it('finds winning 4+3+3+3 partition from unordered 13 cards', () => {
+  it('finds winning 4+3+3+3 partition from unordered 13 cards without mixed-suit sequences', () => {
     const cards13 = [
-      mk('H', 4),
+      mk('C', 4),
       mk('S', 14),
       mk('D', 7),
       mk('C', 7),
       mk('S', 11),
       mk('D', 6),
-      mk('D', 3),
+      mk('C', 3),
       mk('S', 13),
       mk('D', 8),
       mk('S', 7),
@@ -322,6 +326,17 @@ describe('findBestGrouping & orderValidGroup', () => {
     expect(evaluation.canDeclare).toBe(true);
     expect(groups).toHaveLength(4);
     expect(groups[0].map((c) => c.rank)).toEqual([11, 12, 13, 14]);
+  });
+
+  it('never forms mixed-suit sequences (including Joker + mismatched suits) in findBestGrouping', () => {
+    const mixedOnly = [mk('D', 2), mk('H', 3), mk('S', 4), mk('C', 14), mk('H', 8), jkr(1)];
+    const { evaluation } = findBestGrouping(mixedOnly, {
+      useJokers: true,
+      allowSets: true,
+      allowMixedSuitSeq: true,
+    });
+    expect(evaluation.total3Count).toBe(0);
+    expect(evaluation.pure3Count).toBe(0);
   });
 
   it('never groups 10-J-Q-K or K-A-2, while validly grouping A-2-3 during findBestGrouping', () => {

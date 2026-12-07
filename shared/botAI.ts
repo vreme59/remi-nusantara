@@ -52,12 +52,8 @@ export function scoreBotHand13(
         // K + A simbol sama hanya bermanfaat untuk melengkapi 4 Dasar J-Q-K-A
         score += 10;
       } else {
-        // Pasangan angka sama (untuk Set)
+        // Pasangan angka sama (untuk Set; urutan beda simbol dilarang!)
         if (settings.allowSets && a.rank === b.rank) score += 20;
-        // Pasangan urut beda simbol (hanya A..10 atau J..K, bukan Q-K-A)
-        if (settings.allowMixedSuitSeq && sameTrack3Diff === 1) {
-          score += 14;
-        }
       }
     }
   }
