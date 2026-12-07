@@ -103,9 +103,9 @@ const FloatingHud: React.FC = React.memo(() => {
     : [];
 
   return (
-    <header className="w-full px-2.5 sm:px-4 pt-1 sm:pt-1.5 shrink-0 z-30 flex items-start justify-between gap-2 pointer-events-none">
+    <header className="w-full px-2.5 sm:px-4 pt-1 sm:pt-1.5 shrink-0 z-30 flex flex-wrap sm:flex-nowrap items-start justify-between gap-1.5 sm:gap-2 pointer-events-none">
       {/* ZONA KIRI: Score Pill Obsidian Ramping */}
-      <div className="pointer-events-auto tabular-nums-ui bg-[#0a1016]/90 border border-white/10 rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs shadow-md shrink-0">
+      <div className="order-1 pointer-events-auto tabular-nums-ui bg-[#0a1016]/90 border border-white/10 rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs shadow-md shrink-0">
         {isOnline && onlineView ? (
           <>
             <span className="px-1.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/35 text-amber-300 font-extrabold text-[10px] leading-none">
@@ -153,7 +153,7 @@ const FloatingHud: React.FC = React.memo(() => {
 
       {/* ZONA TENGAH: Opponent Seat Pod(s) */}
       {isOnline && onlineView ? (
-        <div className="pointer-events-auto flex flex-col items-center gap-0.5 max-w-[54vw] sm:max-w-[56vw] min-w-0">
+        <div className="order-3 sm:order-2 w-full sm:w-auto pointer-events-auto flex flex-col items-center gap-0.5 max-w-full sm:max-w-[54vw] min-w-0">
           <div className="flex items-center justify-center gap-1.5 flex-wrap">
             {opponentsOnline.map((opp) => {
               const isOppTurn =
@@ -211,7 +211,7 @@ const FloatingHud: React.FC = React.memo(() => {
       ) : (
         <div
           className={[
-            'pointer-events-auto flex flex-col items-center gap-0.5 bg-[#0a1016]/90 rounded-2xl px-2.5 sm:px-3.5 py-0.5 border shadow-md max-w-[320px] sm:max-w-[420px] min-w-0',
+            'order-3 sm:order-2 mx-auto sm:mx-0 pointer-events-auto flex flex-col items-center gap-0.5 bg-[#0a1016]/90 rounded-2xl px-2.5 sm:px-3.5 py-0.5 border shadow-md max-w-full sm:max-w-[420px] min-w-0',
             isBotTurn ? 'border-amber-400/75' : 'border-white/10',
           ].join(' ')}
         >
@@ -262,7 +262,7 @@ const FloatingHud: React.FC = React.memo(() => {
       )}
 
       {/* ZONA KANAN: Minimal Icon Bar */}
-      <div className="pointer-events-auto flex items-center gap-1 bg-[#0a1016]/90 border border-white/10 rounded-full p-1 shadow-md shrink-0">
+      <div className="order-2 sm:order-3 pointer-events-auto flex items-center gap-1 bg-[#0a1016]/90 border border-white/10 rounded-full p-1 shadow-md shrink-0">
         <button
           onClick={() =>
             updateSettings({

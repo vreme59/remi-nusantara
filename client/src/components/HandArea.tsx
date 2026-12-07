@@ -192,7 +192,7 @@ export const HandArea: React.FC<HandAreaProps> = React.memo(({ onCardPointerDown
   return (
     <section
       data-hand-area="true"
-      className="w-full max-w-[98%] sm:max-w-[96%] mx-auto flex flex-col justify-between bg-[#080e12]/90 border-t border-x border-[#f5d07a]/25 rounded-t-2xl sm:rounded-t-3xl px-2.5 sm:px-4 pt-1.5 pb-1.5 shrink-0"
+      className="hand-dock-shell w-full max-w-[98%] sm:max-w-[96%] mx-auto flex flex-col justify-between bg-[#080e12]/90 border-t border-x border-[#f5d07a]/25 rounded-t-2xl sm:rounded-t-3xl px-2.5 sm:px-4 pt-1.5 pb-1.5 shrink-0"
     >
       {/* Bar Kontrol Ringkas Command Deck: hanya Sort, Buang, dan Tutup */}
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.08]">
@@ -232,9 +232,9 @@ export const HandArea: React.FC<HandAreaProps> = React.memo(({ onCardPointerDown
         </div>
       </div>
 
-      {/* Deretan Soft Group Trays + Ramping + Grup Baru (w-max mx-auto mencegah clip kiri!) */}
-      <div className="w-full overflow-x-auto no-scrollbar pt-1.5 pb-1">
-        <div className="flex items-end gap-1.5 sm:gap-2.5 w-max mx-auto px-0.5">
+      {/* Deretan Soft Group Trays + Ramping + Grup Baru (otomatis wrap 2 baris di portrait, 1 baris di landscape) */}
+      <div className="hand-scroll-wrap w-full overflow-x-auto no-scrollbar pt-1.5 pb-1">
+        <div className="hand-groups-row flex items-end gap-1.5 sm:gap-2.5 w-max mx-auto px-0.5">
           {playerGroups.map((group, gIdx) => (
             <HandGroupPod
               key={`grp-${gIdx}`}
