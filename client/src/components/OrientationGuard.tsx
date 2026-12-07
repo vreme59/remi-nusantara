@@ -49,27 +49,27 @@ export const OrientationGuard: React.FC = () => {
 
         <div>
           <h2 className="font-display text-xl font-extrabold text-amber-300">
-            Putar HP ke Landscape
+            Pilih Mode Layar
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
-            Remi Nusantara dirancang khusus untuk layar mendatar (<b>Landscape</b>) agar 14 kartu
-            tampil lebar, tajam, dan nyaman di jempol tanpa scroll.
+            Remi Nusantara mendukung mode <b>Vertikal</b> (semua 14 kartu terlihat di 1 layar) maupun{' '}
+            <b>Landscape</b>.
           </p>
         </div>
 
         <button
-          onClick={handleEnterFullscreenLandscape}
-          className="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-center gap-2"
+          onClick={() => setDismissedTemporarily(true)}
+          className="w-full py-3.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2"
         >
-          <Maximize2 className="w-4 h-4" />
-          <span>Masuk Layar Penuh &amp; Landscape</span>
+          <span>Tetap lanjut di mode ini (Vertikal)</span>
         </button>
 
         <button
-          onClick={() => setDismissedTemporarily(true)}
-          className="text-xs text-slate-400 hover:text-slate-200 underline underline-offset-2"
+          onClick={handleEnterFullscreenLandscape}
+          className="w-full py-2 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-slate-300 hover:text-white flex items-center justify-center gap-1.5"
         >
-          Tetap lanjut di mode ini
+          <Maximize2 className="w-3.5 h-3.5" />
+          <span>Masuk Layar Penuh &amp; Landscape</span>
         </button>
       </div>
     </div>
