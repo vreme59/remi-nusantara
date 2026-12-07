@@ -45,7 +45,7 @@ export const ChatOverlay: React.FC = React.memo(() => {
       {!chatOpen && floatingChats.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed top-[106px] sm:top-14 left-2.5 sm:left-4 z-40 flex flex-col items-start gap-1.5 max-w-[78vw] sm:max-w-xs pointer-events-none"
+          className="fixed top-[140px] sm:top-14 left-2.5 sm:left-4 z-40 flex flex-col items-start gap-1.5 max-w-[78vw] sm:max-w-xs pointer-events-none"
         >
           {floatingChats.map((msg) => {
             const isMine = msg.senderId === myId;
@@ -73,7 +73,7 @@ export const ChatOverlay: React.FC = React.memo(() => {
 
       {/* Panel Drawer Obrolan Meja saat Tombol Chat Dibuka */}
       {chatOpen && (
-        <div className="fixed top-[92px] sm:top-14 right-2.5 sm:right-4 z-50 w-[min(92vw,340px)] bg-[#0a1016]/96 border border-amber-400/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="fixed top-[84px] sm:top-14 right-2.5 sm:right-4 z-50 w-[min(92vw,340px)] bg-[#0a1016]/96 border border-amber-400/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
           <div className="px-3 py-2 bg-slate-950/90 border-b border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
               <MessageCircle className="w-3.5 h-3.5" />
