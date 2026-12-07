@@ -13,6 +13,7 @@ import {
   canDeclareWithCard,
   createDeck,
   findBestGrouping,
+  findWinningClosingCard,
   formatCardShort,
   shuffleArray,
 } from '../shared/validator.js';
@@ -696,20 +697,55 @@ export class RoomManager {
       return false;
     }
 
-    if (room.justTakenDiscardId && room.justTakenDiscardId === cardId) {
-      this.callbacks.onErrorToast(socketId, {
-        code: 'ANTI_STALL',
-        message: 'Anti-Stall: Kartu yang baru diambil dari Buangan tidak boleh langsung dibuang balik!',
-      });
-      return false;
-    }
-
     const hand = room.hands.get(player.id)!;
     const idx = hand.findIndex((c) => c.id === cardId);
     if (idx === -1) {
       this.callbacks.onErrorToast(socketId, {
         code: 'CARD_NOT_OWNED',
         message: 'Kartu tidak ditemukan di tangan Anda.',
+      });
+      return false;
+    }
+
+    // 1) Kartu cabutan (Buangan) yang tidak sengaja terambil boleh dikembalikan ke Buangan (undo ke fase ambil)
+    if (room.justTakenDiscardId && room.justTakenDiscardId === cardId) {
+      const [returned] = hand.splice(idx, 1);
+      room.discardPile.push(returned);
+      room.justTakenDiscardId = null;
+      room.phase = 'draw';
+      room.lastActionText = `${player.name} mengembalikan ${formatCardShort(returned)} ke Buangan`;
+      this.callbacks.onBroadcastAnimation(room.roomCode, {
+        type: 'DISCARD',
+        actorId: player.id,
+        card: returned,
+      });
+      this.syncAllPlayers(room);
+      return true;
+    }
+
+    // 2) Jika kartu sudah lengkap 4+3+3+3 + penutup sah -> otomatis menang meski pemain menekan Buang!
+    const directWin = canDeclareWithCard([hand], cardId, room.settings);
+    if (directWin.canDeclare) {
+      const [finishCard] = hand.splice(idx, 1);
+      this.finishRound(room, player, finishCard, directWin.resolvedGroups);
+      return true;
+    }
+    const autoCloser = findWinningClosingCard([hand], room.settings);
+    if (autoCloser) {
+      const closerIdx = hand.findIndex((c) => c.id === autoCloser.id);
+      if (closerIdx !== -1) {
+        const [finishCard] = hand.splice(closerIdx, 1);
+        const closerRes = canDeclareWithCard([hand, [finishCard]], finishCard.id, room.settings);
+        this.finishRound(room, player, finishCard, closerRes.resolvedGroups);
+        return true;
+      }
+    }
+
+    // 3) Kartu Joker DILARANG dibuang ke Tumpukan Buangan
+    if (hand[idx].isJoker) {
+      this.callbacks.onErrorToast(socketId, {
+        code: 'JOKER_NO_DISCARD',
+        message: 'Ditolak: Kartu Joker tidak boleh dibuang!',
       });
       return false;
     }
@@ -817,7 +853,7 @@ export class RoomManager {
     // Sah menang! Hapus finishCard dari tangan & akhiri ronde
     const finishIdx = hand.findIndex((c) => c.id === finishCardId);
     hand.splice(finishIdx, 1);
-    this.finishRound(room, player, finishCard, mappedGroups);
+    this.finishRound(room, player, finishCard, declareRes.resolvedGroups ?? mappedGroups);
     return true;
   }
 

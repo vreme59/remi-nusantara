@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { Card, CardBackTheme, CardStyleMode, GroupValidation, TurnPhase } from '@shared/types';
-import { canDeclareWithCard, evaluateHandGroups } from '@shared/validator';
+import { canDeclareWithCard, evaluateHandGroups, findWinningClosingCard } from '@shared/validator';
 import { useGameStore } from '../store/gameStore';
 import { PlayingCard } from './PlayingCard';
 
@@ -173,10 +173,32 @@ export const HandArea: React.FC<HandAreaProps> = React.memo(({ onCardPointerDown
   }, [playerGroups, selectedCardId]);
 
   const canDiscardNow = turn === 'player' && phase === 'discard' && selectedCardId !== null;
+  const selectedCard = useMemo(() => {
+    if (!selectedCardId) return null;
+    for (const g of playerGroups) {
+      const found = g.find((c) => c.id === selectedCardId);
+      if (found) return found;
+    }
+    return null;
+  }, [playerGroups, selectedCardId]);
+
+  const winningCloserCard = useMemo(() => {
+    if (turn !== 'player' || phase !== 'discard') return null;
+    return findWinningClosingCard(playerGroups, ruleSettings);
+  }, [turn, phase, playerGroups, ruleSettings]);
+
   const readyToWinWithSelected = useMemo(() => {
     if (!canDiscardNow || !selectedCardId) return false;
     return canDeclareWithCard(playerGroups, selectedCardId, ruleSettings).canDeclare;
   }, [canDiscardNow, selectedCardId, playerGroups, ruleSettings]);
+
+  const isReturningSelected = Boolean(
+    canDiscardNow && selectedCardId && selectedCardId === justTakenDiscardId
+  );
+  const canClickWinButton = Boolean(canDiscardNow || winningCloserCard);
+  const isJokerDiscardBlocked = Boolean(
+    canDiscardNow && selectedCard?.isJoker && !readyToWinWithSelected && !winningCloserCard
+  );
 
   const handleMoveHere = useCallback(
     (gIdx: number) => {
@@ -214,17 +236,29 @@ export const HandArea: React.FC<HandAreaProps> = React.memo(({ onCardPointerDown
 
           <button
             onClick={() => selectedCardId && discardCard(selectedCardId)}
-            disabled={!canDiscardNow}
-            className="h-6 sm:h-7 px-3 rounded-full bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800/80 disabled:text-slate-500 disabled:border-white/10 active:scale-95 text-slate-950 text-[10px] sm:text-[11px] font-extrabold border border-amber-200/80 whitespace-nowrap"
+            disabled={!canDiscardNow || isJokerDiscardBlocked}
+            title={
+              isJokerDiscardBlocked
+                ? 'Kartu Joker tidak boleh dibuang ke Buangan'
+                : isReturningSelected
+                ? 'Kembalikan kartu cabutan ke Buangan'
+                : 'Buang kartu terpilih'
+            }
+            className={[
+              'h-6 sm:h-7 px-3 rounded-full disabled:bg-slate-800/80 disabled:text-slate-500 disabled:border-white/10 active:scale-95 text-slate-950 text-[10px] sm:text-[11px] font-extrabold border whitespace-nowrap',
+              isReturningSelected
+                ? 'bg-sky-400 hover:bg-sky-300 border-sky-200/80'
+                : 'bg-amber-400 hover:bg-amber-300 border-amber-200/80',
+            ].join(' ')}
           >
-            ↓ Buang
+            {isReturningSelected ? '↩ Kembalikan' : '↓ Buang'}
           </button>
           <button
-            onClick={() => attemptDeclare(selectedCardId)}
-            disabled={!canDiscardNow}
+            onClick={() => attemptDeclare(selectedCardId ?? winningCloserCard?.id ?? null)}
+            disabled={!canClickWinButton}
             className={[
               'h-6 sm:h-7 px-3 rounded-full bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-800/80 disabled:text-slate-500 disabled:border-white/10 active:scale-95 text-emerald-950 text-[10px] sm:text-[11px] font-extrabold border border-emerald-200/80 whitespace-nowrap',
-              readyToWinWithSelected ? 'declare-ready-glow' : '',
+              readyToWinWithSelected || Boolean(winningCloserCard) ? 'declare-ready-glow' : '',
             ].join(' ')}
           >
             🏆 Tutup

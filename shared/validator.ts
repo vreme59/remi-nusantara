@@ -788,12 +788,16 @@ export interface DeclareValidationResult {
   closingCardValid: boolean;
   evaluation: HandEvaluation;
   reasons: string[];
+  /** Susunan 4+3+3+3 terbaik jika 13 kartu sisa sudah valid meski belum dipisah manual di dock */
+  resolvedGroups?: Card[][];
 }
 
 /**
  * Mengevaluasi apakah pemain/bot boleh Tutup & Menang dengan kartu ke-14 `finishCardId`:
  * 1) Kartu penutup WAJIB As (rank 14) atau Joker.
  * 2) 13 kartu sisanya WAJIB valid formasi 4+3+3+3 (4 Dasar Murni + min. 1 Tiga Dasar Murni + total 3 Tiga Dasar).
+ *    Jika pemain sudah mengumpulkan 13 kartu yang lengkap tetapi belum sempat memisahkan grup di dock,
+ *    otomatis dicocokkan lewat `findBestGrouping`.
  */
 export function canDeclareWithCard(
   groups: readonly (readonly Card[])[],
@@ -813,43 +817,78 @@ export function canDeclareWithCard(
   const remGroups = groups
     .map((g) => g.filter((c) => c.id !== finishCardId))
     .filter((g) => g.length > 0);
-  const simEval = evaluateHandGroups(remGroups, settings);
+  const manualEval = evaluateHandGroups(remGroups, settings);
+
+  let finalEval = manualEval;
+  let resolvedGroups: Card[][] | undefined = manualEval.canDeclare
+    ? remGroups.map((g) => [...g])
+    : undefined;
+
+  if (!manualEval.canDeclare) {
+    const remCards = remGroups.flat();
+    if (remCards.length === 13) {
+      const autoPartition = findBestGrouping(remCards, settings);
+      if (autoPartition.evaluation.canDeclare) {
+        finalEval = autoPartition.evaluation;
+        resolvedGroups = autoPartition.groups;
+      }
+    }
+  }
+
   const reasons: string[] = [];
 
   if (!closingCardValid) {
     reasons.push('Ditolak: Menutup permainan WAJIB memakai kartu As (A) atau Joker!');
   }
 
-  if (!simEval.canDeclare) {
-    if (simEval.pure4Count === 0) {
+  if (!finalEval.canDeclare) {
+    if (finalEval.pure4Count === 0) {
       reasons.push('Belum ada 1 grup 4 Dasar Murni (4 kartu urut & simbol sama tanpa Joker).');
-    } else if (simEval.pure4Count > 1) {
+    } else if (finalEval.pure4Count > 1) {
       reasons.push(
-        `Ada ${simEval.pure4Count} grup 4 Dasar (wajib tepat 1 grup 4 Dasar + 3 grup 3 Dasar).`
+        `Ada ${finalEval.pure4Count} grup 4 Dasar (wajib tepat 1 grup 4 Dasar + 3 grup 3 Dasar).`
       );
     }
-    if (simEval.pure3Count < 1) {
+    if (finalEval.pure3Count < 1) {
       reasons.push(
         'Belum ada minimal 1 grup 3 Dasar Murni (wajib punya 3 Dasar Murni meski 4 Dasar sudah murni).'
       );
     }
-    if (simEval.total3Count !== 3) {
-      reasons.push(`Jumlah grup 3 Dasar baru ${simEval.total3Count}/3.`);
+    if (finalEval.total3Count !== 3) {
+      reasons.push(`Jumlah grup 3 Dasar baru ${finalEval.total3Count}/3.`);
     }
-    if (!simEval.allValid) {
+    if (!finalEval.allValid) {
       const errs = [
-        ...new Set(simEval.groupEvals.filter((e) => !e.valid && e.reason).map((e) => e.reason)),
+        ...new Set(finalEval.groupEvals.filter((e) => !e.valid && e.reason).map((e) => e.reason)),
       ];
       reasons.push(`Masih ada grup belum valid${errs.length ? ': ' + errs.join('; ') : ''}.`);
     }
   }
 
   return {
-    canDeclare: closingCardValid && simEval.canDeclare,
+    canDeclare: closingCardValid && finalEval.canDeclare,
     closingCardValid,
-    evaluation: simEval,
+    evaluation: finalEval,
     reasons,
+    resolvedGroups,
   };
+}
+
+/**
+ * Mencari kartu penutup sah (As atau Joker) di tangan bila 14 kartu sudah membentuk kemenangan penuh.
+ */
+export function findWinningClosingCard(
+  groups: readonly (readonly Card[])[],
+  settings: GameRuleSettings = DEFAULT_RULE_SETTINGS
+): Card | null {
+  for (const g of groups) {
+    for (const c of g) {
+      if (isValidClosingCard(c) && canDeclareWithCard(groups, c.id, settings).canDeclare) {
+        return c;
+      }
+    }
+  }
+  return null;
 }
 
 /**

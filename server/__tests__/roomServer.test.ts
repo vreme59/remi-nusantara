@@ -215,4 +215,67 @@ describe('RoomManager authoritative multiplayer engine', () => {
     expect(chats[0].msg.senderAvatar).toBe('🦊');
     expect(chats[0].msg.text).toBe('Mantap! Gas terus!');
   });
+
+  it('allows returning accidentally drawn discard card, blocks Joker discard, and auto-wins on discard when complete', () => {
+    const { manager, errorsBySocket } = setupHarness();
+    const room = manager.createRoom({
+      socketId: 'sock-1',
+      sessionToken: 'tok-1',
+      name: 'Andi',
+      avatarId: '😎',
+    });
+    manager.joinRoom({
+      roomCode: room.roomCode,
+      socketId: 'sock-2',
+      sessionToken: 'tok-2',
+      name: 'Budi',
+      avatarId: '🐯',
+    });
+    manager.startGame('sock-1');
+
+    // 1) Tidak boleh buang Joker jika belum menang
+    const jkrCard: Card = { id: 'jkr-test-1', suit: 'JOKER', rank: 0, isJoker: true };
+    const hand1 = room.hands.get('tok-1')!;
+    hand1[0] = jkrCard;
+    expect(manager.discardCard('sock-1', jkrCard.id)).toBe(false);
+    expect(errorsBySocket.get('sock-1')).toContain('JOKER_NO_DISCARD');
+
+    // 2) Buang kartu normal untuk mulai giliran tok-2
+    const normalCard = hand1.find((c) => !c.isJoker)!;
+    expect(manager.discardCard('sock-1', normalCard.id)).toBe(true);
+    expect(room.turnPlayerId).toBe('tok-2');
+    expect(room.phase).toBe('draw');
+
+    // 3) tok-2 ambil dari Buangan lalu mengembalikan kartu cabutan ke Buangan -> kembali ke phase 'draw'
+    manager.drawFromDiscard('sock-2');
+    expect(room.phase).toBe('discard');
+    expect(room.justTakenDiscardId).toBe(normalCard.id);
+    expect(manager.discardCard('sock-2', normalCard.id)).toBe(true);
+    expect(room.phase).toBe('draw');
+    expect(room.turnPlayerId).toBe('tok-2');
+    expect(room.discardPile[room.discardPile.length - 1].id).toBe(normalCard.id);
+
+    // 4) Jika tangan sudah lengkap 4+3+3+3 + penutup As, membuang kartu otomatis menang!
+    const winHand: Card[] = [
+      mk('S', 6, 'ws6'),
+      mk('S', 7, 'ws7'),
+      mk('S', 8, 'ws8'),
+      mk('S', 9, 'ws9'),
+      mk('H', 11, 'whj'),
+      mk('C', 11, 'wcj'),
+      mk('D', 11, 'wdj'),
+      mk('H', 14, 'wha'),
+      mk('H', 2, 'wh2'),
+      mk('H', 3, 'wh3'),
+      mk('C', 5, 'wc5'),
+      mk('C', 6, 'wc6'),
+      mk('C', 7, 'wc7'),
+      mk('S', 14, 'w-ace'),
+    ];
+    room.phase = 'discard';
+    room.hands.set('tok-2', winHand);
+    expect(manager.discardCard('sock-2', 'w-ace')).toBe(true);
+    expect(room.status).toBe('round_end');
+    expect(room.roundWinnerId).toBe('tok-2');
+  });
 });

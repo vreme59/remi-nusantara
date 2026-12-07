@@ -248,6 +248,22 @@ describe('evaluateHandGroups - Syarat menang 4+3+3+3 (13 kartu)', () => {
     expect(resJoker.reasons).toEqual([]);
   });
 
+  it('auto-detects valid 4+3+3+3 even when player has not manually split groups in hand dock', () => {
+    // Reproduces screenshot: [9♠ JKR 10♠], [Q♥ J♥ K♥], [7♦ 5♦ 8♦ 6♥ 6♦], [A♦], [5♥ 7♥]
+    const unsplitGroups = [
+      [mk('S', 9), jkr(1), mk('S', 10)],
+      [mk('H', 12), mk('H', 11), mk('H', 13)],
+      [mk('D', 7), mk('D', 5), mk('D', 8), mk('H', 6), mk('D', 6)],
+      [mk('D', 14)],
+      [mk('H', 5), mk('H', 7)],
+    ];
+    const res = canDeclareWithCard(unsplitGroups, unsplitGroups[3][0].id, DEFAULT_RULE_SETTINGS);
+    expect(res.canDeclare).toBe(true);
+    expect(res.closingCardValid).toBe(true);
+    expect(res.evaluation.canDeclare).toBe(true);
+    expect(res.resolvedGroups).toHaveLength(4);
+  });
+
   it('rejects declaring win if 13 cards are valid but closing card is NOT Ace or Joker (K♠, 10♥, 5♦)', () => {
     const valid13 = [
       [mk('S', 6), mk('S', 7), mk('S', 8), mk('S', 9)],

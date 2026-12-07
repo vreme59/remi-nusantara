@@ -176,8 +176,16 @@ export const RulesModal: React.FC = () => {
                 membuang kartu.
               </li>
               <li>
-                <b>Anti-Stall:</b> Kartu yang baru diambil dari Buangan tidak boleh langsung dibuang
-                balik di giliran yang sama.
+                <b>Kembalikan Cabutan:</b> Jika kartu dari Buangan tidak sengaja terambil, geser
+                atau klik <b>↩ Kembalikan</b> ke Buangan untuk mengambil dari Dek Sisa.
+              </li>
+              <li>
+                <b>Joker Dilarang Dibuang:</b> Kartu Joker hanya boleh disimpan/dipakai di susunan
+                atau untuk <b>Tutup Menang</b>.
+              </li>
+              <li>
+                <b>Auto-Menang Saat Lengkap:</b> Jika 3 grup 3 Dasar + 1 grup 4 Dasar Murni + As/Joker
+                sudah lengkap, menekan Tutup atau membuang kartu akan langsung memenangkan ronde!
               </li>
             </ul>
           </div>

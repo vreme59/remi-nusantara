@@ -11,7 +11,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Card } from '@shared/types';
-import { canDeclareWithCard } from '@shared/validator';
+import { canDeclareWithCard, findWinningClosingCard } from '@shared/validator';
 import { useGameStore } from '../store/gameStore';
 import { DragSourceKind, useCardDrag } from '../hooks/useCardDrag';
 import { PlayingCard } from './PlayingCard';
@@ -414,14 +414,26 @@ const CenterPiles: React.FC<CenterPilesProps> = React.memo(({ onPilePointerDown 
   const canDiscard = turn === 'player' && phase === 'discard';
   const topDiscard = discardPile.length > 0 ? discardPile[discardPile.length - 1] : null;
 
-  const readyToWinWithSelected = useMemo(() => {
-    if (!canDiscard || !selectedCardId) return false;
-    return canDeclareWithCard(playerGroups, selectedCardId, {
+  const winningCloser = useMemo(() => {
+    if (!canDiscard) return null;
+    return findWinningClosingCard(playerGroups, {
       useJokers,
       allowSets,
       allowMixedSuitSeq,
-    }).canDeclare;
-  }, [canDiscard, selectedCardId, playerGroups, useJokers, allowSets, allowMixedSuitSeq]);
+    });
+  }, [canDiscard, playerGroups, useJokers, allowSets, allowMixedSuitSeq]);
+
+  const readyToWinWithSelected = useMemo(() => {
+    if (!canDiscard) return false;
+    if (selectedCardId) {
+      return canDeclareWithCard(playerGroups, selectedCardId, {
+        useJokers,
+        allowSets,
+        allowMixedSuitSeq,
+      }).canDeclare;
+    }
+    return Boolean(winningCloser);
+  }, [canDiscard, selectedCardId, playerGroups, useJokers, allowSets, allowMixedSuitSeq, winningCloser]);
 
   const statusText = useMemo(() => {
     if (phase === 'round_over') return `Ronde ${round} selesai`;
@@ -601,7 +613,7 @@ const CenterPiles: React.FC<CenterPilesProps> = React.memo(({ onPilePointerDown 
         <div className="flex flex-col items-center gap-1">
           <button
             data-drop-zone="finish"
-            onClick={() => attemptDeclare(selectedCardId)}
+            onClick={() => attemptDeclare(selectedCardId ?? winningCloser?.id ?? null)}
             className={[
               'center-card-size rounded-[10px] border border-dashed flex flex-col items-center justify-center p-1.5 text-center active:scale-95 transition-transform duration-100',
               readyToWinWithSelected

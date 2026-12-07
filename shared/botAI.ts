@@ -146,10 +146,11 @@ export function decideBotDiscard(
       break;
     }
 
-    // Jika belum bisa menang: tahan kartu penutup (As atau Joker) jangan sampai dibuang percuma
+    // Jika belum bisa menang: Joker DILARANG dibuang ke tumpukan buangan!
     if (cand.isJoker) {
-      sc -= 6000;
-    } else if (cand.rank === 14) {
+      continue;
+    }
+    if (cand.rank === 14) {
       const remFreeClosers = countFreeClosingCards(rem13, settings);
       sc -= remFreeClosers === 0 ? 3000 : 450;
     }
@@ -158,6 +159,14 @@ export function decideBotDiscard(
       bestScore = sc;
       bestIdx = i;
     }
+  }
+
+  // Pengaman jika loop tidak sempat memilih non-joker (mis. hanya ada justTakenId + Joker)
+  if (!canBotWin && botCards14[bestIdx]?.isJoker) {
+    const safeIdx = botCards14.findIndex(
+      (c) => !c.isJoker && (!justTakenId || c.id !== justTakenId)
+    );
+    if (safeIdx !== -1) bestIdx = safeIdx;
   }
 
   return {

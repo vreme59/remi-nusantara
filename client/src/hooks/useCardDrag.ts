@@ -399,7 +399,9 @@ export function useCardDrag() {
         ) {
           return;
         }
-        if (sess.source === 'deck-top' && store.deck.length === 0 && store.discardPile.length <= 1) {
+        const activeDeckCount =
+          store.mode === 'online' ? (store.onlineView?.deckCount ?? 0) : store.deck.length;
+        if (sess.source === 'deck-top' && activeDeckCount === 0 && store.discardPile.length <= 1) {
           return;
         }
         if (sess.source === 'discard-top' && store.discardPile.length === 0) {

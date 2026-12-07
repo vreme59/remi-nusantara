@@ -19,6 +19,7 @@ import {
   canDeclareWithCard,
   createDeck,
   evaluateHandGroups,
+  findWinningClosingCard,
   formatCardShort,
   shuffleArray,
   sortHandBySuit,
@@ -1023,13 +1024,56 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
       if (!cardId) return false;
 
+      const loc = findCardLoc(cur.playerGroups, cardId);
+      if (!loc) return false;
+
+      // 1) Kartu cabutan (Buangan) yang tidak sengaja terambil boleh dikembalikan ke Buangan (kembali ke fase ambil)
       if (cur.justTakenDiscardId && cardId === cur.justTakenDiscardId) {
+        if (cur.mode === 'online') {
+          SoundFX.discard();
+          Haptics.discard();
+          multiplayerClient.discardCard(cardId);
+          set({ selectedCardId: null });
+          return true;
+        }
+
+        const groups = cur.playerGroups.map((g) => [...g]);
+        const [returned] = groups[loc.groupIdx].splice(loc.cardIdx, 1);
+        const cleaned = groups.filter((g) => g.length > 0);
+        SoundFX.discard();
+        Haptics.discard();
+
+        set({
+          playerGroups: cleaned,
+          discardPile: [...cur.discardPile, returned],
+          selectedCardId: null,
+          justTakenDiscardId: null,
+          phase: 'draw',
+        });
+        get().showToast(
+          `${formatCardShort(returned)} dikembalikan ke Buangan — silakan ambil dari Dek Sisa.`,
+          'sky'
+        );
+        return true;
+      }
+
+      // 2) Jika susunan sudah lengkap 4+3+3+3 + As/Joker penutup -> OTOMATIS MENANG meski pemain membuang!
+      const directWin = canDeclareWithCard(cur.playerGroups, cardId, cur.settings);
+      if (directWin.canDeclare) {
+        get().attemptDeclare(cardId);
+        return true;
+      }
+      const autoCloser = findWinningClosingCard(cur.playerGroups, cur.settings);
+      if (autoCloser) {
+        get().attemptDeclare(autoCloser.id);
+        return true;
+      }
+
+      // 3) Kartu Joker DILARANG dibuang ke tumpukan Buangan (hanya untuk susunan atau Tutup Menang)
+      if (loc.card.isJoker) {
         SoundFX.error();
         Haptics.error();
-        get().showToast(
-          'Anti-Stall: Kartu yang baru diambil dari Buangan tidak boleh langsung dibuang balik!',
-          'rose'
-        );
+        get().showToast('Ditolak: Kartu Joker tidak boleh dibuang ke Buangan!', 'rose');
         return false;
       }
 
@@ -1040,9 +1084,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         set({ selectedCardId: null });
         return true;
       }
-
-      const loc = findCardLoc(cur.playerGroups, cardId);
-      if (!loc) return false;
 
       const groups = cur.playerGroups.map((g) => [...g]);
       const [removed] = groups[loc.groupIdx].splice(loc.cardIdx, 1);
@@ -1080,15 +1121,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         );
         return;
       }
-      if (!cardId) {
-        get().showToast('Pilih atau geser 1 kartu penutup ke Slot Tutup!', 'amber');
+      const resolvedCardId = cardId ?? findWinningClosingCard(cur.playerGroups, cur.settings)?.id ?? null;
+      if (!resolvedCardId) {
+        get().showToast('Pilih atau geser 1 kartu penutup (As/Joker) ke Slot Tutup!', 'amber');
         return;
       }
 
-      const loc = findCardLoc(cur.playerGroups, cardId);
+      const loc = findCardLoc(cur.playerGroups, resolvedCardId);
       if (!loc) return;
 
-      const declareRes = canDeclareWithCard(cur.playerGroups, cardId, cur.settings);
+      const declareRes = canDeclareWithCard(cur.playerGroups, resolvedCardId, cur.settings);
 
       if (!declareRes.canDeclare) {
         SoundFX.error();
@@ -1104,16 +1146,19 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
 
       if (cur.mode === 'online') {
-        const groupIds = cur.playerGroups
-          .map((g) => g.filter((c) => c.id !== cardId).map((c) => c.id))
-          .filter((g) => g.length > 0);
-        multiplayerClient.declareWin(cardId, groupIds);
+        const sendGroups =
+          declareRes.resolvedGroups ??
+          cur.playerGroups
+            .map((g) => g.filter((c) => c.id !== resolvedCardId))
+            .filter((g) => g.length > 0);
+        const groupIds = sendGroups.map((g) => g.map((c) => c.id)).filter((g) => g.length > 0);
+        multiplayerClient.declareWin(resolvedCardId, groupIds);
         return;
       }
 
       const groups = cur.playerGroups.map((g) => [...g]);
       const [finishCard] = groups[loc.groupIdx].splice(loc.cardIdx, 1);
-      const cleaned = groups.filter((g) => g.length > 0);
+      const cleaned = declareRes.resolvedGroups ?? groups.filter((g) => g.length > 0);
 
       SoundFX.win();
       Haptics.win();
