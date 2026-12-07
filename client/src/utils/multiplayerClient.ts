@@ -1,4 +1,3 @@
-import { io, Socket } from 'socket.io-client';
 import {
   ActionAnimationPayload,
   ClientViewState,
@@ -93,12 +92,13 @@ export function clearDeepLinkRoomParam(): void {
   }
 }
 
-function resolveSocketUrl(): string {
+function resolveWsUrl(): string {
   const envUrl = import.meta.env.VITE_SERVER_URL as string | undefined;
-  if (envUrl && envUrl.trim()) return envUrl.trim();
-  // Di mode Vite dev (port 5173) kita sudah pasang proxy /socket.io -> :3001,
-  // dan di production (1-service deploy) origin-nya sama!
-  return window.location.origin;
+  const base =
+    envUrl && envUrl.trim()
+      ? envUrl.trim().replace(/^http/i, 'ws').replace(/\/+$/, '')
+      : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
+  return `${base}/ws`;
 }
 
 export interface MultiplayerHandlers {
@@ -109,49 +109,121 @@ export interface MultiplayerHandlers {
 }
 
 class MultiplayerClient {
-  private socket: Socket | null = null;
+  private ws: WebSocket | null = null;
   private handlers: MultiplayerHandlers | null = null;
+  private reconnectAttempt = 0;
+  private reconnectTimer: number | null = null;
+  private pingTimer: number | null = null;
+  private pendingQueue: string[] = [];
+  private hasConnectedOnce = false;
 
-  connect(handlers: MultiplayerHandlers): Socket {
+  connect(handlers: MultiplayerHandlers): void {
     this.handlers = handlers;
-    if (this.socket) {
-      return this.socket;
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+    this.openSocket();
+  }
+
+  private openSocket(): void {
+    if (typeof window === 'undefined') return;
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
     }
 
-    const socket = io(resolveSocketUrl(), {
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-    });
+    const ws = new WebSocket(resolveWsUrl());
+    this.ws = ws;
 
-    socket.on('connect', () => {
+    ws.onopen = () => {
+      this.reconnectAttempt = 0;
+      const isReconnect = this.hasConnectedOnce;
+      this.hasConnectedOnce = true;
+
+      while (this.pendingQueue.length > 0 && ws.readyState === WebSocket.OPEN) {
+        const msg = this.pendingQueue.shift();
+        if (msg) ws.send(msg);
+      }
+
+      if (this.pingTimer !== null) {
+        window.clearInterval(this.pingTimer);
+      }
+      // Heartbeat 25s agar WebSocket tidak diputus idle timeout proxy/Cloudflare (~100s)
+      this.pingTimer = window.setInterval(() => {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+          this.ws.send(JSON.stringify({ event: 'PING' }));
+        }
+      }, 25_000);
+
       this.handlers?.onConnectChange(true);
-    });
 
-    socket.on('disconnect', () => {
+      // Auto-rejoin room aktif jika koneksi sempat putus saat sedang main di HP
+      if (isReconnect) {
+        const savedRoom = loadSavedActiveRoomCode();
+        if (savedRoom) {
+          this.joinRoom(savedRoom, loadGuestProfile());
+        }
+      }
+    };
+
+    ws.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(String(evt.data)) as { event: string; payload?: unknown };
+        if (msg.event === 'STATE_SYNC') {
+          const p = msg.payload as { state: ClientViewState };
+          this.handlers?.onStateSync(p.state);
+        } else if (msg.event === 'ACTION_ANIMATION') {
+          this.handlers?.onActionAnimation(msg.payload as ActionAnimationPayload);
+        } else if (msg.event === 'ERROR_TOAST') {
+          this.handlers?.onErrorToast(msg.payload as ErrorToastPayload);
+        }
+      } catch {
+        // Ignore malformed frame
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (this.pingTimer !== null) {
+        window.clearInterval(this.pingTimer);
+        this.pingTimer = null;
+      }
+      this.ws = null;
       this.handlers?.onConnectChange(false);
-    });
 
-    socket.on('STATE_SYNC', (payload: { state: ClientViewState }) => {
-      this.handlers?.onStateSync(payload.state);
-    });
+      const delay = Math.min(5000, 1000 * Math.pow(1.4, this.reconnectAttempt));
+      this.reconnectAttempt += 1;
+      if (this.reconnectTimer === null) {
+        this.reconnectTimer = window.setTimeout(() => {
+          this.reconnectTimer = null;
+          this.openSocket();
+        }, delay);
+      }
+    };
 
-    socket.on('ACTION_ANIMATION', (payload: ActionAnimationPayload) => {
-      this.handlers?.onActionAnimation(payload);
-    });
+    ws.onclose = scheduleReconnect;
+    ws.onerror = () => {
+      // onclose akan menyusul otomatis; biarkan scheduleReconnect menangani
+    };
+  }
 
-    socket.on('ERROR_TOAST', (payload: ErrorToastPayload) => {
-      this.handlers?.onErrorToast(payload);
-    });
-
-    this.socket = socket;
-    return socket;
+  private emit(event: string, payload?: unknown): void {
+    const raw = JSON.stringify(payload === undefined ? { event } : { event, payload });
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(raw);
+    } else {
+      if (this.pendingQueue.length > 20) this.pendingQueue.shift();
+      this.pendingQueue.push(raw);
+      if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+        this.openSocket();
+      }
+    }
   }
 
   createRoom(profile: GuestProfile, settings: Partial<RoomSettings>): void {
-    this.socket?.emit('CREATE_ROOM', {
+    this.emit('CREATE_ROOM', {
       name: profile.name,
       avatarId: profile.avatarId,
       sessionToken: profile.sessionToken,
@@ -160,7 +232,7 @@ class MultiplayerClient {
   }
 
   joinRoom(roomCode: string, profile: GuestProfile): void {
-    this.socket?.emit('JOIN_ROOM', {
+    this.emit('JOIN_ROOM', {
       roomCode: roomCode.trim().toUpperCase(),
       name: profile.name,
       avatarId: profile.avatarId,
@@ -169,48 +241,48 @@ class MultiplayerClient {
   }
 
   updateRoomSettings(settings: Partial<RoomSettings>): void {
-    this.socket?.emit('UPDATE_SETTINGS', { settings });
+    this.emit('UPDATE_SETTINGS', { settings });
   }
 
   addBot(): void {
-    this.socket?.emit('ADD_BOT');
+    this.emit('ADD_BOT');
   }
 
   removeBot(botId?: string): void {
-    this.socket?.emit('REMOVE_BOT', { botId });
+    this.emit('REMOVE_BOT', { botId });
   }
 
   startGame(): void {
-    this.socket?.emit('START_GAME');
+    this.emit('START_GAME');
   }
 
   drawFromDeck(): void {
-    this.socket?.emit('DRAW_FROM_DECK');
+    this.emit('DRAW_FROM_DECK');
   }
 
   drawFromDiscard(): void {
-    this.socket?.emit('DRAW_FROM_DISCARD');
+    this.emit('DRAW_FROM_DISCARD');
   }
 
   discardCard(cardId: string): void {
-    this.socket?.emit('DISCARD_CARD', { cardId });
+    this.emit('DISCARD_CARD', { cardId });
   }
 
   declareWin(finishCardId: string, groups: string[][]): void {
-    this.socket?.emit('DECLARE_WIN', { finishCardId, groups });
+    this.emit('DECLARE_WIN', { finishCardId, groups });
   }
 
   requestRematch(): void {
-    this.socket?.emit('REQUEST_REMATCH');
+    this.emit('REQUEST_REMATCH');
   }
 
   takeOverFromAutoBot(): void {
-    this.socket?.emit('TAKE_OVER_FROM_AUTOBOT');
+    this.emit('TAKE_OVER_FROM_AUTOBOT');
   }
 
   leaveRoom(): void {
     saveActiveRoomCode(null);
-    this.socket?.emit('LEAVE_ROOM');
+    this.emit('LEAVE_ROOM');
   }
 }
 

@@ -10,6 +10,7 @@
     "dev": "npm --workspace=client run dev",
     "dev:server": "npm --workspace=server run dev",
     "build": "npm --workspace=client run build",
+    "deploy:cf": "npm run build && wrangler deploy",
     "start": "npm --workspace=server run start",
     "preview": "npm --workspace=client run preview",
     "test": "vitest run",
@@ -19,7 +20,9 @@
     "node": ">=20.0.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
     "typescript": "^5.8.2",
-    "vitest": "^3.1.1"
+    "vitest": "^3.1.1",
+    "wrangler": "^4.171.0"
   }
 }

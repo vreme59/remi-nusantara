@@ -14,7 +14,7 @@ export default defineConfig({
     port: 5173,
     host: true,
     proxy: {
-      '/socket.io': {
+      '/ws': {
         target: 'http://127.0.0.1:3001',
         ws: true,
         changeOrigin: true,
