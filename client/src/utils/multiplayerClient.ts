@@ -1,5 +1,6 @@
 import {
   ActionAnimationPayload,
+  ChatMessagePayload,
   ClientViewState,
   ErrorToastPayload,
   RoomSettings,
@@ -106,6 +107,7 @@ export interface MultiplayerHandlers {
   onStateSync: (state: ClientViewState) => void;
   onActionAnimation: (anim: ActionAnimationPayload) => void;
   onErrorToast: (err: ErrorToastPayload) => void;
+  onChatMessage?: (msg: ChatMessagePayload) => void;
 }
 
 class MultiplayerClient {
@@ -179,6 +181,8 @@ class MultiplayerClient {
           this.handlers?.onActionAnimation(msg.payload as ActionAnimationPayload);
         } else if (msg.event === 'ERROR_TOAST') {
           this.handlers?.onErrorToast(msg.payload as ErrorToastPayload);
+        } else if (msg.event === 'CHAT_MESSAGE') {
+          this.handlers?.onChatMessage?.(msg.payload as ChatMessagePayload);
         }
       } catch {
         // Ignore malformed frame
@@ -283,6 +287,12 @@ class MultiplayerClient {
   leaveRoom(): void {
     saveActiveRoomCode(null);
     this.emit('LEAVE_ROOM');
+  }
+
+  sendChat(text: string): void {
+    const cleaned = text.trim().slice(0, 140);
+    if (!cleaned) return;
+    this.emit('SEND_CHAT', { text: cleaned });
   }
 }
 

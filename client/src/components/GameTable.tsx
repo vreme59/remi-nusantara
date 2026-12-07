@@ -3,6 +3,7 @@ import {
   HelpCircle,
   LogOut,
   Maximize2,
+  MessageCircle,
   Minimize2,
   RotateCcw,
   Settings,
@@ -15,6 +16,7 @@ import { useGameStore } from '../store/gameStore';
 import { DragSourceKind, useCardDrag } from '../hooks/useCardDrag';
 import { PlayingCard } from './PlayingCard';
 import { HandArea } from './HandArea';
+import { ChatOverlay } from './ChatOverlay';
 import { RulesModal } from './modals/RulesModal';
 import { SettingsModal } from './modals/SettingsModal';
 import { HistoryModal } from './modals/HistoryModal';
@@ -59,6 +61,9 @@ const FloatingHud: React.FC = React.memo(() => {
   const openModal = useGameStore((s) => s.openModal);
   const exitToLobby = useGameStore((s) => s.exitToLobby);
   const takeOverFromAutoBot = useGameStore((s) => s.takeOverFromAutoBot);
+  const chatOpen = useGameStore((s) => s.chatOpen);
+  const unreadChatCount = useGameStore((s) => s.unreadChatCount);
+  const toggleChat = useGameStore((s) => s.toggleChat);
 
   const isOnline = mode === 'online' && Boolean(onlineView);
   const secondsLeft = useTurnCountdown(
@@ -300,6 +305,24 @@ const FloatingHud: React.FC = React.memo(() => {
             <Minimize2 className="w-3.5 h-3.5" />
           ) : (
             <Maximize2 className="w-3.5 h-3.5" />
+          )}
+        </button>
+
+        <button
+          onClick={() => toggleChat()}
+          title="Obrolan Meja"
+          className={[
+            'relative w-7 h-7 rounded-full active:scale-95 flex items-center justify-center border',
+            chatOpen
+              ? 'bg-amber-400 text-slate-950 border-amber-300'
+              : 'bg-white/[0.06] hover:bg-white/[0.14] text-sky-200 border-white/10',
+          ].join(' ')}
+        >
+          <MessageCircle className="w-3.5 h-3.5" />
+          {!chatOpen && unreadChatCount > 0 && (
+            <span className="tabular-nums-ui absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center border border-slate-950">
+              {unreadChatCount > 9 ? '9+' : unreadChatCount}
+            </span>
           )}
         </button>
 
@@ -693,6 +716,7 @@ export const GameTable: React.FC = () => {
         <HandArea onCardPointerDown={handleHandCardPointerDown} />
       </div>
 
+      <ChatOverlay />
       <RulesModal />
       <SettingsModal />
       <HistoryModal />

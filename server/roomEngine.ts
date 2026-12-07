@@ -1,6 +1,7 @@
 import {
   ActionAnimationPayload,
   Card,
+  ChatMessagePayload,
   ClientViewState,
   DEFAULT_ROOM_SETTINGS,
   ErrorToastPayload,
@@ -67,6 +68,7 @@ export interface RoomCallbacks {
   onStateSync: (roomCode: string, socketId: string, state: ClientViewState) => void;
   onBroadcastAnimation: (roomCode: string, payload: ActionAnimationPayload) => void;
   onErrorToast: (socketId: string, err: ErrorToastPayload) => void;
+  onBroadcastChat?: (roomCode: string, msg: ChatMessagePayload) => void;
 }
 
 export function generateRoomCode(existingCodes: Set<string>): string {
@@ -976,6 +978,23 @@ export class RoomManager {
         this.rooms.delete(room.roomCode);
       }
     }
+  }
+
+  public sendChat(socketId: string, rawText: string): void {
+    const ctx = this.getContext(socketId);
+    if (!ctx) return;
+    const cleaned = rawText.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 140);
+    if (!cleaned) return;
+
+    const msg: ChatMessagePayload = {
+      id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      senderId: ctx.player.id,
+      senderName: ctx.player.name,
+      senderAvatar: ctx.player.avatarId,
+      text: cleaned,
+      createdAt: Date.now(),
+    };
+    this.callbacks.onBroadcastChat?.(ctx.room.roomCode, msg);
   }
 
   private getContext(socketId: string): { room: RoomInstance; player: ServerPlayer } | null {

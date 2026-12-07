@@ -4,6 +4,7 @@ import {
   Card,
   CardBackTheme,
   CardStyleMode,
+  ChatMessagePayload,
   ClientViewState,
   DEFAULT_RULE_SETTINGS,
   GameRuleSettings,
@@ -111,6 +112,10 @@ export interface GameStoreState {
   invalidDeclareData: InvalidDeclareInfo | null;
   roundEndData: RoundEndSummary | null;
   toasts: ToastItem[];
+  chatMessages: ChatMessagePayload[];
+  floatingChats: ChatMessagePayload[];
+  chatOpen: boolean;
+  unreadChatCount: number;
 
   // Profile & Mode Navigation
   updateProfile: (partial: Partial<GuestProfile>) => void;
@@ -144,6 +149,9 @@ export interface GameStoreState {
   openModal: (modal: ModalId) => void;
   closeModals: () => void;
   showToast: (message: string, tone?: ToastTone) => void;
+  toggleChat: (open?: boolean) => void;
+  receiveChatMessage: (msg: ChatMessagePayload) => void;
+  sendChatMessage: (text: string) => void;
 }
 
 let botTimers: ReturnType<typeof setTimeout>[] = [];
@@ -549,6 +557,10 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     invalidDeclareData: null,
     roundEndData: null,
     toasts: [],
+    chatMessages: [],
+    floatingChats: [],
+    chatOpen: false,
+    unreadChatCount: 0,
 
     updateProfile: (partial) => {
       const next = { ...get().profile, ...partial };
@@ -561,7 +573,14 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     enterOfflineMode: () => {
       multiplayerClient.leaveRoom();
       pendingOnlineDrawSlot = null;
-      set({ mode: 'offline', onlineView: null });
+      set({
+        mode: 'offline',
+        onlineView: null,
+        chatMessages: [],
+        floatingChats: [],
+        chatOpen: false,
+        unreadChatCount: 0,
+      });
       get().startNewRound(true);
     },
 
@@ -579,6 +598,10 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activeModal: null,
         roundEndData: null,
         invalidDeclareData: null,
+        chatMessages: [],
+        floatingChats: [],
+        chatOpen: false,
+        unreadChatCount: 0,
       });
     },
 
@@ -1138,6 +1161,76 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           toasts: state.toasts.filter((t) => t.id !== id),
         }));
       }, 2400);
+    },
+
+    toggleChat: (open) => {
+      set((state) => {
+        const nextOpen = open !== undefined ? open : !state.chatOpen;
+        return {
+          chatOpen: nextOpen,
+          unreadChatCount: nextOpen ? 0 : state.unreadChatCount,
+        };
+      });
+    },
+
+    receiveChatMessage: (msg) => {
+      const cur = get();
+      if (cur.mode === 'offline' && msg.senderId !== cur.profile.sessionToken) {
+        SoundFX.tap();
+      } else if (cur.mode === 'online' && msg.senderId !== cur.onlineView?.myPlayerId) {
+        SoundFX.tap();
+      }
+      set((state) => ({
+        chatMessages: [...state.chatMessages.slice(-39), msg],
+        floatingChats: [...state.floatingChats.slice(-2), msg],
+        unreadChatCount: state.chatOpen ? 0 : state.unreadChatCount + 1,
+      }));
+      setTimeout(() => {
+        set((state) => ({
+          floatingChats: state.floatingChats.filter((c) => c.id !== msg.id),
+        }));
+      }, 5000);
+    },
+
+    sendChatMessage: (text) => {
+      const cleaned = text.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 140);
+      if (!cleaned) return;
+      const cur = get();
+      if (cur.mode === 'online') {
+        multiplayerClient.sendChat(cleaned);
+        return;
+      }
+      if (cur.mode === 'offline') {
+        const myMsg: ChatMessagePayload = {
+          id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          senderId: cur.profile.sessionToken,
+          senderName: cur.profile.name || 'Anda',
+          senderAvatar: cur.profile.avatarId || '😎',
+          text: cleaned,
+          createdAt: Date.now(),
+        };
+        cur.receiveChatMessage(myMsg);
+
+        const botReplies = [
+          'Santai dulu, aku lagi atur 4 Dasar Murni! 🤖',
+          'Hati-hati buang kartu ya, lagi kuincar nih 👀',
+          'As atau Joker masih aman di dek? 🔥',
+          'Gaskeun ronde ini! 💪',
+        ];
+        const reply = botReplies[Math.floor(Math.random() * botReplies.length)];
+        setTimeout(() => {
+          if (get().mode !== 'offline') return;
+          get().receiveChatMessage({
+            id: `chat-bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            senderId: 'bot',
+            senderName: 'Bot Remi AI',
+            senderAvatar: '🤖',
+            text: reply,
+            createdAt: Date.now(),
+            isBot: true,
+          });
+        }, 700);
+      }
     },
   };
 });

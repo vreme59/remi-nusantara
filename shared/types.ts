@@ -131,3 +131,13 @@ export interface ActionAnimationPayload {
   actorId: string;
   card?: Card;
 }
+
+export interface ChatMessagePayload {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  text: string;
+  createdAt: number;
+  isBot?: boolean;
+}

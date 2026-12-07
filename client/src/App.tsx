@@ -25,6 +25,7 @@ export function App() {
   const handleOnlineAnimation = useGameStore((s) => s.handleOnlineAnimation);
   const joinOnlineRoom = useGameStore((s) => s.joinOnlineRoom);
   const showToast = useGameStore((s) => s.showToast);
+  const receiveChatMessage = useGameStore((s) => s.receiveChatMessage);
 
   const [assetsReady, setAssetsReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState({ loaded: 0, total: 57 });
@@ -64,6 +65,9 @@ export function App() {
           saveActiveRoomCode(null);
         }
         showToast(payload.message, 'rose');
+      },
+      onChatMessage: (msg) => {
+        receiveChatMessage(msg);
       },
     });
 

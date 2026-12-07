@@ -28,22 +28,13 @@ export class WsRoomBridge {
           this.sendToSocket(socketId, 'STATE_SYNC', { state });
         },
         onBroadcastAnimation: (roomCode, payload) => {
-          const members = this.roomSockets.get(roomCode);
-          if (!members) return;
-          const raw = JSON.stringify({ event: 'ACTION_ANIMATION', payload });
-          for (const sid of members) {
-            const ws = this.sockets.get(sid);
-            if (ws) {
-              try {
-                ws.send(raw);
-              } catch {
-                // Socket sudah tertutup; dibersihkan oleh event close
-              }
-            }
-          }
+          this.broadcastToRoom(roomCode, 'ACTION_ANIMATION', payload);
         },
         onErrorToast: (socketId, err) => {
           this.sendToSocket(socketId, 'ERROR_TOAST', err);
+        },
+        onBroadcastChat: (roomCode, msg) => {
+          this.broadcastToRoom(roomCode, 'CHAT_MESSAGE', msg);
         },
       },
       opts
@@ -150,6 +141,26 @@ export class WsRoomBridge {
         this.unbindSocketRoom(socketId);
         this.manager.leaveCurrentRoom(socketId);
         return;
+
+      case 'SEND_CHAT':
+        this.manager.sendChat(socketId, String(p.text || ''));
+        return;
+    }
+  }
+
+  private broadcastToRoom(roomCode: string, event: string, payload: unknown): void {
+    const members = this.roomSockets.get(roomCode);
+    if (!members) return;
+    const raw = JSON.stringify({ event, payload });
+    for (const sid of members) {
+      const ws = this.sockets.get(sid);
+      if (ws) {
+        try {
+          ws.send(raw);
+        } catch {
+          // Socket sudah tertutup; dibersihkan oleh event close
+        }
+      }
     }
   }
 

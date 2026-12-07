@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Card, ClientViewState, NormalSuit, Rank } from '../../shared/types';
+import { Card, ChatMessagePayload, ClientViewState, NormalSuit, Rank } from '../../shared/types';
 import { RoomManager } from '../roomEngine';
 
 function mk(suit: NormalSuit, rank: Rank, id: string): Card {
@@ -9,6 +9,7 @@ function mk(suit: NormalSuit, rank: Rank, id: string): Card {
 function setupHarness() {
   const statesBySocket = new Map<string, ClientViewState>();
   const errorsBySocket = new Map<string, string[]>();
+  const chats: { roomCode: string; msg: ChatMessagePayload }[] = [];
 
   const manager = new RoomManager(
     {
@@ -21,11 +22,14 @@ function setupHarness() {
         list.push(err.code);
         errorsBySocket.set(socketId, list);
       },
+      onBroadcastChat: (roomCode, msg) => {
+        chats.push({ roomCode, msg });
+      },
     },
     { botTurnDelayMs: 10, reconnectGraceMs: 5000 }
   );
 
-  return { manager, statesBySocket, errorsBySocket };
+  return { manager, statesBySocket, errorsBySocket, chats };
 }
 
 describe('RoomManager authoritative multiplayer engine', () => {
@@ -190,5 +194,25 @@ describe('RoomManager authoritative multiplayer engine', () => {
     expect(reconnected).toBe(true);
     expect(room.players[1].isConnected).toBe(true);
     expect(statesBySocket.get('sock-b2')!.myHand.map((c) => c.id)).toEqual(originalHandIds);
+  });
+
+  it('broadcasts sanitized in-game chat messages up to 140 chars and ignores empty text', () => {
+    const { manager, chats } = setupHarness();
+    const room = manager.createRoom({
+      socketId: 'sock-c',
+      sessionToken: 'tok-c',
+      name: 'Citra',
+      avatarId: '🦊',
+    });
+
+    manager.sendChat('sock-c', '   \n\t  ');
+    expect(chats).toHaveLength(0);
+
+    manager.sendChat('sock-c', '  Mantap!\nGas terus!  ');
+    expect(chats).toHaveLength(1);
+    expect(chats[0].roomCode).toBe(room.roomCode);
+    expect(chats[0].msg.senderName).toBe('Citra');
+    expect(chats[0].msg.senderAvatar).toBe('🦊');
+    expect(chats[0].msg.text).toBe('Mantap! Gas terus!');
   });
 });
