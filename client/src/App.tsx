@@ -8,6 +8,7 @@ import {
   multiplayerClient,
   saveActiveRoomCode,
 } from './utils/multiplayerClient';
+import { voiceManager } from './utils/voiceManager';
 import { OrientationGuard } from './components/OrientationGuard';
 import { LoadingScreen } from './components/LoadingScreen';
 import { LobbyScreen } from './components/LobbyScreen';
@@ -26,6 +27,7 @@ export function App() {
   const joinOnlineRoom = useGameStore((s) => s.joinOnlineRoom);
   const showToast = useGameStore((s) => s.showToast);
   const receiveChatMessage = useGameStore((s) => s.receiveChatMessage);
+  const syncVoiceStateFromManager = useGameStore((s) => s.syncVoiceStateFromManager);
 
   const [assetsReady, setAssetsReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState({ loaded: 0, total: 57 });
@@ -50,6 +52,10 @@ export function App() {
       void preloadDeckAssets(otherStyle);
     }, 1500);
 
+    voiceManager.setOnMicStateChange((enabled, perm) => {
+      syncVoiceStateFromManager(enabled, perm);
+    });
+
     multiplayerClient.connect({
       onConnectChange: (connected) => {
         setSocketConnected(connected);
@@ -68,6 +74,9 @@ export function App() {
       },
       onChatMessage: (msg) => {
         receiveChatMessage(msg);
+      },
+      onVoiceSignal: (signal) => {
+        void voiceManager.handleSignal(signal);
       },
     });
 

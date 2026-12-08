@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Card, ChatMessagePayload, ClientViewState, NormalSuit, Rank } from '../../shared/types';
+import {
+  Card,
+  ChatMessagePayload,
+  ClientViewState,
+  NormalSuit,
+  Rank,
+  VoiceSignalPayload,
+} from '../../shared/types';
 import { RoomManager } from '../roomEngine';
 
 function mk(suit: NormalSuit, rank: Rank, id: string): Card {
@@ -10,6 +17,7 @@ function setupHarness() {
   const statesBySocket = new Map<string, ClientViewState>();
   const errorsBySocket = new Map<string, string[]>();
   const chats: { roomCode: string; msg: ChatMessagePayload }[] = [];
+  const voiceSignals: { targetSocketId: string; payload: VoiceSignalPayload }[] = [];
 
   const manager = new RoomManager(
     {
@@ -25,11 +33,14 @@ function setupHarness() {
       onBroadcastChat: (roomCode, msg) => {
         chats.push({ roomCode, msg });
       },
+      onRelayVoiceSignal: (targetSocketId, payload) => {
+        voiceSignals.push({ targetSocketId, payload });
+      },
     },
     { botTurnDelayMs: 10, reconnectGraceMs: 5000 }
   );
 
-  return { manager, statesBySocket, errorsBySocket, chats };
+  return { manager, statesBySocket, errorsBySocket, chats, voiceSignals };
 }
 
 describe('RoomManager authoritative multiplayer engine', () => {
@@ -277,5 +288,45 @@ describe('RoomManager authoritative multiplayer engine', () => {
     expect(manager.discardCard('sock-2', 'w-ace')).toBe(true);
     expect(room.status).toBe('round_end');
     expect(room.roundWinnerId).toBe('tok-2');
+  });
+
+  it('syncs open-mic state (default OFF) and relays WebRTC voice signals between peers in room', () => {
+    const { manager, statesBySocket, voiceSignals } = setupHarness();
+    const room = manager.createRoom({
+      socketId: 'sock-v1',
+      sessionToken: 'tok-v1',
+      name: 'Dina',
+      avatarId: '😎',
+    });
+    manager.joinRoom({
+      roomCode: room.roomCode,
+      socketId: 'sock-v2',
+      sessionToken: 'tok-v2',
+      name: 'Eko',
+      avatarId: '🐯',
+    });
+
+    // Default mic OFF
+    expect(statesBySocket.get('sock-v2')!.players[0].isMicOn).toBe(false);
+    expect(statesBySocket.get('sock-v2')!.players[1].isMicOn).toBe(false);
+
+    // Dina toggles mic ON -> visible to Eko
+    manager.setMicState('sock-v1', true);
+    expect(statesBySocket.get('sock-v2')!.players.find((p) => p.id === 'tok-v1')!.isMicOn).toBe(
+      true
+    );
+
+    // Relay SDP offer from Dina -> Eko
+    manager.relayVoiceSignal('sock-v1', 'tok-v2', 'offer', { type: 'offer', sdp: 'dummy' });
+    expect(voiceSignals).toHaveLength(1);
+    expect(voiceSignals[0]).toEqual({
+      targetSocketId: 'sock-v2',
+      payload: {
+        fromPlayerId: 'tok-v1',
+        toPlayerId: 'tok-v2',
+        signalType: 'offer',
+        data: { type: 'offer', sdp: 'dummy' },
+      },
+    });
   });
 });

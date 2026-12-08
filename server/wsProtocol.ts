@@ -36,6 +36,9 @@ export class WsRoomBridge {
         onBroadcastChat: (roomCode, msg) => {
           this.broadcastToRoom(roomCode, 'CHAT_MESSAGE', msg);
         },
+        onRelayVoiceSignal: (targetSocketId, payload) => {
+          this.sendToSocket(targetSocketId, 'VOICE_SIGNAL', payload);
+        },
       },
       opts
     );
@@ -144,6 +147,19 @@ export class WsRoomBridge {
 
       case 'SEND_CHAT':
         this.manager.sendChat(socketId, String(p.text || ''));
+        return;
+
+      case 'VOICE_STATE':
+        this.manager.setMicState(socketId, Boolean(p.isMicOn));
+        return;
+
+      case 'VOICE_SIGNAL':
+        this.manager.relayVoiceSignal(
+          socketId,
+          String(p.toPlayerId || ''),
+          p.signalType as 'offer' | 'answer' | 'ice',
+          p.data
+        );
         return;
     }
   }

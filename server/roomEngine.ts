@@ -8,6 +8,7 @@ import {
   PlayerPublicInfo,
   RevealedHandSummary,
   RoomSettings,
+  VoiceSignalPayload,
 } from '../shared/types.js';
 import {
   canDeclareWithCard,
@@ -36,6 +37,7 @@ export interface ServerPlayer {
   isBot: boolean;
   isConnected: boolean;
   isAutoBot: boolean;
+  isMicOn: boolean;
   consecutiveTimeouts: number;
   wins: number;
   totalDeadwood: number;
@@ -70,6 +72,7 @@ export interface RoomCallbacks {
   onBroadcastAnimation: (roomCode: string, payload: ActionAnimationPayload) => void;
   onErrorToast: (socketId: string, err: ErrorToastPayload) => void;
   onBroadcastChat?: (roomCode: string, msg: ChatMessagePayload) => void;
+  onRelayVoiceSignal?: (targetSocketId: string, payload: VoiceSignalPayload) => void;
 }
 
 export function generateRoomCode(existingCodes: Set<string>): string {
@@ -134,6 +137,7 @@ export class RoomManager {
       isBot: p.isBot,
       isConnected: p.isConnected,
       isAutoBot: p.isAutoBot,
+      isMicOn: p.isMicOn,
       cardCount: room.hands.get(p.id)?.length ?? 0,
       wins: p.wins,
       totalDeadwood: p.totalDeadwood,
@@ -188,6 +192,7 @@ export class RoomManager {
       isBot: false,
       isConnected: true,
       isAutoBot: false,
+      isMicOn: false,
       consecutiveTimeouts: 0,
       wins: 0,
       totalDeadwood: 0,
@@ -295,6 +300,7 @@ export class RoomManager {
       isBot: false,
       isConnected: true,
       isAutoBot: false,
+      isMicOn: false,
       consecutiveTimeouts: 0,
       wins: 0,
       totalDeadwood: 0,
@@ -366,6 +372,7 @@ export class RoomManager {
       isBot: true,
       isConnected: true,
       isAutoBot: false,
+      isMicOn: false,
       consecutiveTimeouts: 0,
       wins: 0,
       totalDeadwood: 0,
@@ -934,6 +941,7 @@ export class RoomManager {
     if (!player) return;
 
     player.isConnected = false;
+    player.isMicOn = false;
     player.socketId = null;
 
     if (room.status === 'playing') {
@@ -1032,6 +1040,37 @@ export class RoomManager {
       createdAt: Date.now(),
     };
     this.callbacks.onBroadcastChat?.(ctx.room.roomCode, msg);
+  }
+
+  public setMicState(socketId: string, isMicOn: boolean): void {
+    const ctx = this.getContext(socketId);
+    if (!ctx) return;
+    const next = Boolean(isMicOn);
+    if (ctx.player.isMicOn === next) return;
+    ctx.player.isMicOn = next;
+    this.syncAllPlayers(ctx.room);
+  }
+
+  public relayVoiceSignal(
+    socketId: string,
+    toPlayerId: string,
+    signalType: 'offer' | 'answer' | 'ice',
+    data: unknown
+  ): void {
+    const ctx = this.getContext(socketId);
+    if (!ctx) return;
+    if (signalType !== 'offer' && signalType !== 'answer' && signalType !== 'ice') return;
+    const target = ctx.room.players.find(
+      (p) => p.id === toPlayerId && !p.isBot && p.isConnected && p.socketId
+    );
+    if (!target || !target.socketId || target.id === ctx.player.id) return;
+
+    this.callbacks.onRelayVoiceSignal?.(target.socketId, {
+      fromPlayerId: ctx.player.id,
+      toPlayerId,
+      signalType,
+      data,
+    });
   }
 
   private getContext(socketId: string): { room: RoomInstance; player: ServerPlayer } | null {

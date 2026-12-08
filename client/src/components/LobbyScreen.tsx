@@ -3,14 +3,18 @@ import {
   Bot,
   Check,
   Copy,
+  Headphones,
   HelpCircle,
   LogOut,
   MessageCircle,
+  Mic,
+  MicOff,
   Play,
   Plus,
   Trash2,
   UserPlus,
   Users,
+  VolumeX,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -32,6 +36,10 @@ export const LobbyScreen: React.FC = () => {
   const exitToLobby = useGameStore((s) => s.exitToLobby);
   const openModal = useGameStore((s) => s.openModal);
   const showToast = useGameStore((s) => s.showToast);
+  const micEnabled = useGameStore((s) => s.micEnabled);
+  const speakerEnabled = useGameStore((s) => s.speakerEnabled);
+  const toggleMic = useGameStore((s) => s.toggleMic);
+  const toggleSpeaker = useGameStore((s) => s.toggleSpeaker);
 
   const [draftSettings, setDraftSettings] = useState<RoomSettings>({ ...DEFAULT_ROOM_SETTINGS });
   const [joinCode, setJoinCode] = useState('');
@@ -209,16 +217,50 @@ export const LobbyScreen: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3 flex-1 min-h-0">
               {/* Daftar Kursi */}
               <div className="md:col-span-7 bg-[#0a1016]/88 border border-white/12 rounded-2xl p-3 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-1.5">
                   <div className="text-xs sm:text-sm font-extrabold text-white flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-amber-300" />
                     <span>
                       Pemain di Meja ({onlineView.players.length}/{onlineView.settings.maxPlayers})
                     </span>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/35">
-                    {onlineView.settings.maxPlayers === 2 ? '1 Dek Kartu' : '2 Dek Kartu'}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void toggleMic()}
+                      className={[
+                        'px-2.5 py-1 rounded-full text-[10px] font-extrabold border flex items-center gap-1 active:scale-95',
+                        micEnabled
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                          : 'bg-slate-900 text-slate-300 border-white/15 hover:border-white/30',
+                      ].join(' ')}
+                      title={micEnabled ? 'Matikan Mic Anda' : 'Nyalakan Open Mic Anda'}
+                    >
+                      {micEnabled ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
+                      <span>{micEnabled ? 'Mic ON' : 'Mic Mati'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleSpeaker}
+                      className={[
+                        'px-2.5 py-1 rounded-full text-[10px] font-extrabold border flex items-center gap-1 active:scale-95',
+                        speakerEnabled
+                          ? 'bg-emerald-950 text-emerald-300 border-emerald-400/50'
+                          : 'bg-rose-950/70 text-rose-200 border-rose-500/40',
+                      ].join(' ')}
+                      title={speakerEnabled ? 'Bisukan Suara Teman' : 'Nyalakan Speaker Suara Teman'}
+                    >
+                      {speakerEnabled ? (
+                        <Headphones className="w-3 h-3" />
+                      ) : (
+                        <VolumeX className="w-3 h-3" />
+                      )}
+                      <span>{speakerEnabled ? 'Speaker ON' : 'Speaker Mati'}</span>
+                    </button>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/35">
+                      {onlineView.settings.maxPlayers === 2 ? '1 Dek Kartu' : '2 Dek Kartu'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -280,6 +322,12 @@ export const LobbyScreen: React.FC = () => {
                                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 flex items-center gap-0.5">
                                   <Bot className="w-2.5 h-2.5" />
                                   Bot
+                                </span>
+                              )}
+                              {!occupant.isBot && occupant.isMicOn && (
+                                <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 flex items-center gap-0.5">
+                                  <Mic className="w-2.5 h-2.5" />
+                                  Open Mic
                                 </span>
                               )}
                             </div>

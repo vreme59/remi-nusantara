@@ -40,6 +40,7 @@ import {
 } from '../utils/multiplayerClient';
 import { SoundFX } from '../utils/soundFX';
 import { Haptics } from '../utils/haptics';
+import { MicPermissionState, voiceManager } from '../utils/voiceManager';
 
 export type ModalId = 'rules' | 'settings' | 'history' | 'invalid-declare' | 'round-end' | null;
 export type ToastTone = 'emerald' | 'amber' | 'rose' | 'sky';
@@ -117,6 +118,9 @@ export interface GameStoreState {
   floatingChats: ChatMessagePayload[];
   chatOpen: boolean;
   unreadChatCount: number;
+  micEnabled: boolean;
+  speakerEnabled: boolean;
+  micPermission: MicPermissionState;
 
   // Profile & Mode Navigation
   updateProfile: (partial: Partial<GuestProfile>) => void;
@@ -153,6 +157,9 @@ export interface GameStoreState {
   toggleChat: (open?: boolean) => void;
   receiveChatMessage: (msg: ChatMessagePayload) => void;
   sendChatMessage: (text: string) => void;
+  toggleMic: () => Promise<void>;
+  toggleSpeaker: () => void;
+  syncVoiceStateFromManager: (enabled: boolean, perm: MicPermissionState) => void;
 }
 
 let botTimers: ReturnType<typeof setTimeout>[] = [];
@@ -562,6 +569,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     floatingChats: [],
     chatOpen: false,
     unreadChatCount: 0,
+    micEnabled: false,
+    speakerEnabled: true,
+    micPermission: 'prompt',
 
     updateProfile: (partial) => {
       const next = { ...get().profile, ...partial };
@@ -573,6 +583,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     enterOfflineMode: () => {
       multiplayerClient.leaveRoom();
+      voiceManager.cleanup();
       pendingOnlineDrawSlot = null;
       set({
         mode: 'offline',
@@ -581,6 +592,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         floatingChats: [],
         chatOpen: false,
         unreadChatCount: 0,
+        micEnabled: false,
       });
       get().startNewRound(true);
     },
@@ -592,6 +604,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       if (get().mode === 'online') {
         multiplayerClient.leaveRoom();
       }
+      voiceManager.cleanup();
       set({
         mode: 'lobby',
         onlineView: null,
@@ -603,11 +616,13 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         floatingChats: [],
         chatOpen: false,
         unreadChatCount: 0,
+        micEnabled: false,
       });
     },
 
     createOnlineRoom: (roomSettings) => {
       const cur = get();
+      void voiceManager.requestPermissionAtGameStart();
       multiplayerClient.createRoom(cur.profile, {
         useJokers: cur.settings.useJokers,
         allowSets: cur.settings.allowSets,
@@ -618,6 +633,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     joinOnlineRoom: (roomCode) => {
       const cur = get();
+      void voiceManager.requestPermissionAtGameStart();
       multiplayerClient.joinRoom(roomCode, cur.profile);
     },
 
@@ -632,6 +648,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     syncOnlineState: (view) => {
       const cur = get();
       saveActiveRoomCode(view.roomCode);
+      void voiceManager.requestPermissionAtGameStart();
+      voiceManager.syncRoomPeers(view.myPlayerId, view.players);
 
       const prevView = cur.onlineView;
       const isNewRoundOrRoom =
@@ -1276,6 +1294,35 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           });
         }, 700);
       }
+    },
+
+    toggleMic: async () => {
+      const cur = get();
+      if (cur.mode !== 'online') return;
+      const next = !cur.micEnabled;
+      const res = await voiceManager.setMicEnabled(next);
+      if (!res.ok && res.reason) {
+        get().showToast(res.reason, 'amber');
+      } else {
+        get().showToast(
+          next ? '🎤 Mic menyala — suara Anda terdengar di room' : '🔇 Mic dimatikan',
+          next ? 'emerald' : 'sky'
+        );
+      }
+    },
+
+    toggleSpeaker: () => {
+      const next = !get().speakerEnabled;
+      voiceManager.setSpeakerEnabled(next);
+      set({ speakerEnabled: next });
+      get().showToast(
+        next ? '🔊 Speaker suara teman dinyalakan' : '🔇 Speaker suara teman dibisukan',
+        next ? 'emerald' : 'amber'
+      );
+    },
+
+    syncVoiceStateFromManager: (enabled, perm) => {
+      set({ micEnabled: enabled, micPermission: perm });
     },
   };
 });

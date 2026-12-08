@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Headphones,
   HelpCircle,
   LogOut,
   Maximize2,
   MessageCircle,
+  Mic,
+  MicOff,
   Minimize2,
   RotateCcw,
   Settings,
@@ -64,6 +67,10 @@ const FloatingHud: React.FC = React.memo(() => {
   const chatOpen = useGameStore((s) => s.chatOpen);
   const unreadChatCount = useGameStore((s) => s.unreadChatCount);
   const toggleChat = useGameStore((s) => s.toggleChat);
+  const micEnabled = useGameStore((s) => s.micEnabled);
+  const speakerEnabled = useGameStore((s) => s.speakerEnabled);
+  const toggleMic = useGameStore((s) => s.toggleMic);
+  const toggleSpeaker = useGameStore((s) => s.toggleSpeaker);
 
   const isOnline = mode === 'online' && Boolean(onlineView);
   const secondsLeft = useTurnCountdown(
@@ -192,6 +199,14 @@ const FloatingHud: React.FC = React.memo(() => {
                     <span className="tabular-nums-ui text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-white/10 text-amber-200 leading-none shrink-0">
                       {opp.cardCount}
                     </span>
+                    {!opp.isBot && opp.isMicOn && (
+                      <span
+                        title={`${opp.name} sedang Open Mic`}
+                        className="px-1 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 flex items-center shrink-0"
+                      >
+                        <Mic className="w-2.5 h-2.5" />
+                      </span>
+                    )}
                     {isOppTurn && secondsLeft !== null && (
                       <span
                         className={[
@@ -209,8 +224,44 @@ const FloatingHud: React.FC = React.memo(() => {
               );
             })}
           </div>
-          <div className="bg-[#0a1016]/85 border border-white/10 rounded-full px-2.5 py-0.5 text-[9.5px] sm:text-[10px] text-emerald-200/90 font-medium truncate max-w-full">
-            {onlineView.lastActionText}
+          <div className="flex items-center justify-center gap-1.5 flex-wrap max-w-full">
+            <div className="bg-[#0a1016]/85 border border-white/10 rounded-full px-2.5 py-0.5 text-[9.5px] sm:text-[10px] text-emerald-200/90 font-medium truncate max-w-[230px] sm:max-w-[300px]">
+              {onlineView.lastActionText}
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => void toggleMic()}
+                title={micEnabled ? 'Matikan Mic Anda' : 'Nyalakan Open Mic Anda'}
+                className={[
+                  'px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-extrabold border flex items-center gap-1 active:scale-95',
+                  micEnabled
+                    ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                    : 'bg-[#0a1016]/90 text-slate-300 border-white/15 hover:border-white/30',
+                ].join(' ')}
+              >
+                {micEnabled ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
+                <span>{micEnabled ? 'Mic ON' : 'Mic'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleSpeaker}
+                title={speakerEnabled ? 'Bisukan Suara Teman' : 'Nyalakan Speaker Suara Teman'}
+                className={[
+                  'px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-extrabold border flex items-center gap-1 active:scale-95',
+                  speakerEnabled
+                    ? 'bg-emerald-950/90 text-emerald-300 border-emerald-400/50'
+                    : 'bg-rose-950/85 text-rose-200 border-rose-500/45',
+                ].join(' ')}
+              >
+                {speakerEnabled ? (
+                  <Headphones className="w-3 h-3" />
+                ) : (
+                  <VolumeX className="w-3 h-3" />
+                )}
+                <span>{speakerEnabled ? 'Spk ON' : 'Mute'}</span>
+              </button>
+            </div>
           </div>
         </div>
       ) : (

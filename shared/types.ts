@@ -90,6 +90,7 @@ export interface PlayerPublicInfo {
   isBot: boolean;
   isConnected: boolean;
   isAutoBot: boolean;
+  isMicOn?: boolean;
   cardCount: number;
   wins: number;
   totalDeadwood: number;
@@ -140,4 +141,11 @@ export interface ChatMessagePayload {
   text: string;
   createdAt: number;
   isBot?: boolean;
+}
+
+export interface VoiceSignalPayload {
+  fromPlayerId: string;
+  toPlayerId: string;
+  signalType: 'offer' | 'answer' | 'ice';
+  data: unknown;
 }

@@ -4,6 +4,7 @@ import {
   ClientViewState,
   ErrorToastPayload,
   RoomSettings,
+  VoiceSignalPayload,
 } from '@shared/types';
 
 export interface GuestProfile {
@@ -108,6 +109,7 @@ export interface MultiplayerHandlers {
   onActionAnimation: (anim: ActionAnimationPayload) => void;
   onErrorToast: (err: ErrorToastPayload) => void;
   onChatMessage?: (msg: ChatMessagePayload) => void;
+  onVoiceSignal?: (signal: VoiceSignalPayload) => void;
 }
 
 class MultiplayerClient {
@@ -183,6 +185,8 @@ class MultiplayerClient {
           this.handlers?.onErrorToast(msg.payload as ErrorToastPayload);
         } else if (msg.event === 'CHAT_MESSAGE') {
           this.handlers?.onChatMessage?.(msg.payload as ChatMessagePayload);
+        } else if (msg.event === 'VOICE_SIGNAL') {
+          this.handlers?.onVoiceSignal?.(msg.payload as VoiceSignalPayload);
         }
       } catch {
         // Ignore malformed frame
@@ -293,6 +297,18 @@ class MultiplayerClient {
     const cleaned = text.trim().slice(0, 140);
     if (!cleaned) return;
     this.emit('SEND_CHAT', { text: cleaned });
+  }
+
+  sendVoiceState(isMicOn: boolean): void {
+    this.emit('VOICE_STATE', { isMicOn });
+  }
+
+  sendVoiceSignal(
+    toPlayerId: string,
+    signalType: 'offer' | 'answer' | 'ice',
+    data: unknown
+  ): void {
+    this.emit('VOICE_SIGNAL', { toPlayerId, signalType, data });
   }
 }
 
