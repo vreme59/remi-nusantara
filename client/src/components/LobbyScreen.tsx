@@ -40,6 +40,25 @@ export const LobbyScreen: React.FC = () => {
   const speakerEnabled = useGameStore((s) => s.speakerEnabled);
   const toggleMic = useGameStore((s) => s.toggleMic);
   const toggleSpeaker = useGameStore((s) => s.toggleSpeaker);
+  const socialState = useGameStore((s) => s.socialState);
+  const openFriendsModal = useGameStore((s) => s.openFriendsModal);
+  const sendFriendRequest = useGameStore((s) => s.sendFriendRequest);
+  const respondFriendRequest = useGameStore((s) => s.respondFriendRequest);
+
+  const socialBadgeCount =
+    (socialState?.unreadDmCount ?? 0) + (socialState?.incomingRequests.length ?? 0);
+  const friendIds = useMemo(
+    () => new Set((socialState?.friends ?? []).map((f) => f.id)),
+    [socialState?.friends]
+  );
+  const incomingIds = useMemo(
+    () => new Set((socialState?.incomingRequests ?? []).map((r) => r.id)),
+    [socialState?.incomingRequests]
+  );
+  const outgoingIds = useMemo(
+    () => new Set((socialState?.outgoingRequests ?? []).map((r) => r.id)),
+    [socialState?.outgoingRequests]
+  );
 
   const [draftSettings, setDraftSettings] = useState<RoomSettings>({ ...DEFAULT_ROOM_SETTINGS });
   const [joinCode, setJoinCode] = useState('');
@@ -149,6 +168,20 @@ export const LobbyScreen: React.FC = () => {
                 </>
               )}
             </div>
+
+            <button
+              onClick={() => openFriendsModal()}
+              className="relative h-7 sm:h-8 px-2.5 rounded-full bg-[#0a1016]/90 border border-white/15 hover:border-emerald-400/60 text-emerald-200 text-[10px] sm:text-xs font-bold flex items-center gap-1"
+              title="Daftar Teman & Ajak Mabar"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Teman</span>
+              {socialBadgeCount > 0 && (
+                <span className="tabular-nums-ui px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-black leading-tight">
+                  {socialBadgeCount > 9 ? '9+' : socialBadgeCount}
+                </span>
+              )}
+            </button>
 
             <button
               onClick={() => openModal('rules')}
@@ -341,7 +374,7 @@ export const LobbyScreen: React.FC = () => {
                           </div>
                         </div>
 
-                        {isHost && occupant.isBot && (
+                        {isHost && occupant.isBot ? (
                           <button
                             onClick={() => multiplayerClient.removeBot(occupant.id)}
                             title="Hapus Bot"
@@ -349,7 +382,38 @@ export const LobbyScreen: React.FC = () => {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        )}
+                        ) : !occupant.isBot && !isMe ? (
+                          friendIds.has(occupant.id) ? (
+                            <button
+                              type="button"
+                              onClick={() => openFriendsModal(occupant.id)}
+                              className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold shrink-0"
+                            >
+                              ✓ Teman
+                            </button>
+                          ) : incomingIds.has(occupant.id) ? (
+                            <button
+                              type="button"
+                              onClick={() => respondFriendRequest(occupant.id, true)}
+                              className="px-2 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-extrabold shrink-0"
+                            >
+                              Terima
+                            </button>
+                          ) : outgoingIds.has(occupant.id) ? (
+                            <span className="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-[10px] font-bold shrink-0">
+                              Terkirim
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => sendFriendRequest(occupant.id, occupant.name)}
+                              className="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 text-[10px] font-bold flex items-center gap-1 shrink-0"
+                            >
+                              <UserPlus className="w-3 h-3" />
+                              <span>Teman</span>
+                            </button>
+                          )
+                        ) : null}
                       </div>
                     );
                   })}

@@ -16,6 +16,14 @@ export const RoundEndModal: React.FC = () => {
   const startNewRound = useGameStore((s) => s.startNewRound);
   const requestOnlineRematch = useGameStore((s) => s.requestOnlineRematch);
   const exitToLobby = useGameStore((s) => s.exitToLobby);
+  const socialState = useGameStore((s) => s.socialState);
+  const sendFriendRequest = useGameStore((s) => s.sendFriendRequest);
+  const respondFriendRequest = useGameStore((s) => s.respondFriendRequest);
+  const openFriendsModal = useGameStore((s) => s.openFriendsModal);
+
+  const friendIds = new Set((socialState?.friends ?? []).map((f) => f.id));
+  const incomingIds = new Set((socialState?.incomingRequests ?? []).map((r) => r.id));
+  const outgoingIds = new Set((socialState?.outgoingRequests ?? []).map((r) => r.id));
 
   if (activeModal !== 'round-end' || !roundEndData) return null;
 
@@ -145,6 +153,39 @@ export const RoundEndModal: React.FC = () => {
                         </b>{' '}
                         ({p.totalDeadwood} pt)
                       </div>
+                      {!p.isBot && !isMe && (
+                        <div className="mt-1.5 flex justify-center">
+                          {friendIds.has(p.id) ? (
+                            <button
+                              type="button"
+                              onClick={() => openFriendsModal(p.id)}
+                              className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9.5px] font-bold"
+                            >
+                              ✓ Teman • Pesan
+                            </button>
+                          ) : incomingIds.has(p.id) ? (
+                            <button
+                              type="button"
+                              onClick={() => respondFriendRequest(p.id, true)}
+                              className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[9.5px] font-extrabold"
+                            >
+                              Terima Teman
+                            </button>
+                          ) : outgoingIds.has(p.id) ? (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-900 text-slate-400 text-[9.5px] font-bold">
+                              Permintaan Terkirim
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => sendFriendRequest(p.id, p.name)}
+                              className="px-2.5 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 text-[9.5px] font-extrabold"
+                            >
+                              + Tambah Teman
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

@@ -149,3 +149,45 @@ export interface VoiceSignalPayload {
   signalType: 'offer' | 'answer' | 'ice';
   data: unknown;
 }
+
+export interface SocialUserProfile {
+  id: string;
+  name: string;
+  avatarId: string;
+  isOnline: boolean;
+  roomCode?: string | null;
+  lastSeenAt: number;
+}
+
+export interface RecentCoPlayer extends SocialUserProfile {
+  lastPlayedAt: number;
+}
+
+export interface DirectMessageItem {
+  id: string;
+  fromId: string;
+  toId: string;
+  fromName: string;
+  fromAvatar: string;
+  text: string;
+  inviteRoomCode?: string | null;
+  createdAt: number;
+  read: boolean;
+}
+
+export interface SocialSyncState {
+  myId: string;
+  friends: SocialUserProfile[];
+  incomingRequests: SocialUserProfile[];
+  outgoingRequests: SocialUserProfile[];
+  recentPlayers: RecentCoPlayer[];
+  messagesByPeer: Record<string, DirectMessageItem[]>;
+  unreadDmCount: number;
+}
+
+export interface SocialNotifyPayload {
+  kind: 'FRIEND_REQUEST' | 'FRIEND_ACCEPTED' | 'DIRECT_MESSAGE' | 'MABAR_INVITE';
+  fromUser: SocialUserProfile;
+  message?: string;
+  inviteRoomCode?: string | null;
+}

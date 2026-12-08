@@ -14,6 +14,8 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { GameTable } from './components/GameTable';
 import { ToastOverlay } from './components/ToastOverlay';
+import { SocialInviteToast } from './components/SocialInviteToast';
+import { FriendsModal } from './components/modals/FriendsModal';
 
 export function App() {
   const mode = useGameStore((s) => s.mode);
@@ -28,6 +30,8 @@ export function App() {
   const showToast = useGameStore((s) => s.showToast);
   const receiveChatMessage = useGameStore((s) => s.receiveChatMessage);
   const syncVoiceStateFromManager = useGameStore((s) => s.syncVoiceStateFromManager);
+  const syncSocialState = useGameStore((s) => s.syncSocialState);
+  const pushSocialNotify = useGameStore((s) => s.pushSocialNotify);
 
   const [assetsReady, setAssetsReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState({ loaded: 0, total: 57 });
@@ -78,6 +82,12 @@ export function App() {
       onVoiceSignal: (signal) => {
         void voiceManager.handleSignal(signal);
       },
+      onSocialSync: (social) => {
+        syncSocialState(social);
+      },
+      onSocialNotify: (notify) => {
+        pushSocialNotify(notify);
+      },
     });
 
     return () => {
@@ -111,8 +121,10 @@ export function App() {
     <>
       <OrientationGuard />
       <ToastOverlay />
+      <SocialInviteToast />
       {!assetsReady && <LoadingScreen loaded={loadProgress.loaded} total={loadProgress.total} />}
       {showLobby ? <LobbyScreen /> : <GameTable />}
+      <FriendsModal />
     </>
   );
 }

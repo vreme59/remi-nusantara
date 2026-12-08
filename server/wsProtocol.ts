@@ -1,5 +1,6 @@
 import { RoomSettings } from '../shared/types.js';
 import { RoomManager } from './roomEngine.js';
+import { SocialManager, SocialStorageBackend } from './socialEngine.js';
 
 export interface WsSendable {
   send(data: string): void;
@@ -16,11 +17,32 @@ export interface ClientWsEnvelope {
  */
 export class WsRoomBridge {
   public readonly manager: RoomManager;
+  public readonly social: SocialManager;
   private sockets = new Map<string, WsSendable>();
   private socketRoom = new Map<string, string>();
   private roomSockets = new Map<string, Set<string>>();
 
-  constructor(opts?: { botTurnDelayMs?: number; reconnectGraceMs?: number }) {
+  constructor(opts?: {
+    botTurnDelayMs?: number;
+    reconnectGraceMs?: number;
+    socialStorage?: SocialStorageBackend;
+  }) {
+    this.social = new SocialManager(
+      {
+        onSocialSync: (socketId, state) => {
+          this.sendToSocket(socketId, 'SOCIAL_SYNC', state);
+        },
+        onSocialNotify: (socketId, payload) => {
+          this.sendToSocket(socketId, 'SOCIAL_NOTIFY', payload);
+        },
+        onErrorToast: (socketId, err) => {
+          this.sendToSocket(socketId, 'ERROR_TOAST', err);
+        },
+        getPlayerRoomCode: (playerId) => this.manager.getUserRoomCode(playerId),
+      },
+      opts?.socialStorage
+    );
+
     this.manager = new RoomManager(
       {
         onStateSync: (roomCode, socketId, state) => {
@@ -39,6 +61,12 @@ export class WsRoomBridge {
         onRelayVoiceSignal: (targetSocketId, payload) => {
           this.sendToSocket(targetSocketId, 'VOICE_SIGNAL', payload);
         },
+        onCoPlayersMet: (humanPlayerIds) => {
+          this.social.recordCoPlayers(humanPlayerIds);
+        },
+        onRoomMembershipChanged: (humanPlayerIds) => {
+          this.social.notifyRoomMembershipChanged(humanPlayerIds);
+        },
       },
       opts
     );
@@ -52,6 +80,7 @@ export class WsRoomBridge {
     this.unbindSocketRoom(socketId);
     this.sockets.delete(socketId);
     this.manager.handleDisconnect(socketId);
+    this.social.unregisterSocket(socketId);
   }
 
   public handleMessage(socketId: string, rawText: string): void {
@@ -70,25 +99,44 @@ export class WsRoomBridge {
         this.sendToSocket(socketId, 'PONG', { t: Date.now() });
         return;
 
-      case 'CREATE_ROOM':
-        this.manager.createRoom({
-          socketId,
+      case 'HELLO_PROFILE':
+        this.social.registerPresence(socketId, {
           sessionToken: String(p.sessionToken || ''),
           name: String(p.name || 'Pemain'),
           avatarId: String(p.avatarId || '😎'),
-          settings: (p.settings as Partial<RoomSettings> | undefined) ?? undefined,
         });
         return;
 
-      case 'JOIN_ROOM':
+      case 'CREATE_ROOM': {
+        const token = String(p.sessionToken || '');
+        const name = String(p.name || 'Pemain');
+        const avatarId = String(p.avatarId || '😎');
+        this.social.registerPresence(socketId, { sessionToken: token, name, avatarId });
+        this.manager.createRoom({
+          socketId,
+          sessionToken: token,
+          name,
+          avatarId,
+          settings: (p.settings as Partial<RoomSettings> | undefined) ?? undefined,
+        });
+        this.social.syncUser(token);
+        return;
+      }
+
+      case 'JOIN_ROOM': {
+        const token = String(p.sessionToken || '');
+        const name = String(p.name || 'Pemain');
+        const avatarId = String(p.avatarId || '😎');
+        this.social.registerPresence(socketId, { sessionToken: token, name, avatarId });
         this.manager.joinRoom({
           roomCode: String(p.roomCode || ''),
           socketId,
-          sessionToken: String(p.sessionToken || ''),
-          name: String(p.name || 'Pemain'),
-          avatarId: String(p.avatarId || '😎'),
+          sessionToken: token,
+          name,
+          avatarId,
         });
         return;
+      }
 
       case 'UPDATE_SETTINGS':
         this.manager.updateSettings(
@@ -160,6 +208,30 @@ export class WsRoomBridge {
           p.signalType as 'offer' | 'answer' | 'ice',
           p.data
         );
+        return;
+
+      case 'FRIEND_REQUEST':
+        this.social.sendFriendRequest(socketId, String(p.targetId || ''));
+        return;
+
+      case 'FRIEND_RESPOND':
+        this.social.respondFriendRequest(socketId, String(p.requesterId || ''), Boolean(p.accept));
+        return;
+
+      case 'REMOVE_FRIEND':
+        this.social.removeFriend(socketId, String(p.friendId || ''));
+        return;
+
+      case 'SEND_DM':
+        this.social.sendDirectMessage(socketId, {
+          toPlayerId: String(p.toPlayerId || ''),
+          text: String(p.text || ''),
+          inviteRoomCode: typeof p.inviteRoomCode === 'string' ? p.inviteRoomCode : null,
+        });
+        return;
+
+      case 'MARK_DM_READ':
+        this.social.markThreadRead(socketId, String(p.peerId || ''));
         return;
     }
   }

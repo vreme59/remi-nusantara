@@ -6,11 +6,14 @@ import {
   CardStyleMode,
   ChatMessagePayload,
   ClientViewState,
+  DEFAULT_ROOM_SETTINGS,
   DEFAULT_RULE_SETTINGS,
   GameRuleSettings,
   PlayerPublicInfo,
   RevealedHandSummary,
   RoomSettings,
+  SocialNotifyPayload,
+  SocialSyncState,
   TableTheme,
   TurnOwner,
   TurnPhase,
@@ -42,9 +45,20 @@ import { SoundFX } from '../utils/soundFX';
 import { Haptics } from '../utils/haptics';
 import { MicPermissionState, voiceManager } from '../utils/voiceManager';
 
-export type ModalId = 'rules' | 'settings' | 'history' | 'invalid-declare' | 'round-end' | null;
+export type ModalId =
+  | 'rules'
+  | 'settings'
+  | 'history'
+  | 'invalid-declare'
+  | 'round-end'
+  | 'friends'
+  | null;
 export type ToastTone = 'emerald' | 'amber' | 'rose' | 'sky';
 export type PlayMode = 'lobby' | 'offline' | 'online';
+
+export interface SocialNotificationItem extends SocialNotifyPayload {
+  id: string;
+}
 
 export interface ToastItem {
   id: number;
@@ -121,6 +135,10 @@ export interface GameStoreState {
   micEnabled: boolean;
   speakerEnabled: boolean;
   micPermission: MicPermissionState;
+  socialState: SocialSyncState | null;
+  socialNotifications: SocialNotificationItem[];
+  activeDmFriendId: string | null;
+  pendingInviteFriendId: string | null;
 
   // Profile & Mode Navigation
   updateProfile: (partial: Partial<GuestProfile>) => void;
@@ -160,6 +178,17 @@ export interface GameStoreState {
   toggleMic: () => Promise<void>;
   toggleSpeaker: () => void;
   syncVoiceStateFromManager: (enabled: boolean, perm: MicPermissionState) => void;
+  syncSocialState: (state: SocialSyncState) => void;
+  pushSocialNotify: (payload: SocialNotifyPayload) => void;
+  dismissSocialNotify: (id: string) => void;
+  openFriendsModal: (friendId?: string | null) => void;
+  setActiveDmFriend: (friendId: string | null) => void;
+  sendFriendRequest: (targetId: string, displayName?: string) => void;
+  respondFriendRequest: (requesterId: string, accept: boolean) => void;
+  removeFriend: (friendId: string) => void;
+  sendDirectMessage: (toPlayerId: string, text: string, inviteRoomCode?: string | null) => void;
+  inviteFriendToMabar: (friendId: string, friendName?: string) => void;
+  acceptMabarInvite: (roomCode: string, notifyId?: string) => void;
 }
 
 let botTimers: ReturnType<typeof setTimeout>[] = [];
@@ -572,11 +601,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     micEnabled: false,
     speakerEnabled: true,
     micPermission: 'prompt',
+    socialState: null,
+    socialNotifications: [],
+    activeDmFriendId: null,
+    pendingInviteFriendId: null,
 
     updateProfile: (partial) => {
       const next = { ...get().profile, ...partial };
       saveGuestProfile(next);
       set({ profile: next });
+      multiplayerClient.helloProfile(next);
     },
 
     setSocketConnected: (connected) => set({ socketConnected: connected }),
@@ -650,6 +684,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       saveActiveRoomCode(view.roomCode);
       void voiceManager.requestPermissionAtGameStart();
       voiceManager.syncRoomPeers(view.myPlayerId, view.players);
+
+      if (cur.pendingInviteFriendId && view.roomCode) {
+        const targetId = cur.pendingInviteFriendId;
+        set({ pendingInviteFriendId: null });
+        multiplayerClient.sendDirectMessage(
+          targetId,
+          `Ayo mabar bareng di room ${view.roomCode}! 🃏`,
+          view.roomCode
+        );
+        get().showToast(`Undangan mabar room ${view.roomCode} terkirim!`, 'emerald');
+      }
 
       const prevView = cur.onlineView;
       const isNewRoundOrRoom =
@@ -1323,6 +1368,107 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     syncVoiceStateFromManager: (enabled, perm) => {
       set({ micEnabled: enabled, micPermission: perm });
+    },
+
+    syncSocialState: (socialState) => {
+      set({ socialState });
+    },
+
+    pushSocialNotify: (payload) => {
+      const id = `sn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      if (payload.kind === 'MABAR_INVITE' || payload.kind === 'FRIEND_REQUEST') {
+        SoundFX.pureChime();
+      } else {
+        SoundFX.tap();
+      }
+      set((state) => ({
+        socialNotifications: [...state.socialNotifications.slice(-2), { ...payload, id }],
+      }));
+      setTimeout(() => {
+        set((state) => ({
+          socialNotifications: state.socialNotifications.filter((n) => n.id !== id),
+        }));
+      }, 9500);
+    },
+
+    dismissSocialNotify: (id) => {
+      set((state) => ({
+        socialNotifications: state.socialNotifications.filter((n) => n.id !== id),
+      }));
+    },
+
+    openFriendsModal: (friendId) => {
+      if (friendId) {
+        multiplayerClient.markDmRead(friendId);
+        set({ activeModal: 'friends', activeDmFriendId: friendId });
+      } else {
+        set({ activeModal: 'friends' });
+      }
+    },
+
+    setActiveDmFriend: (friendId) => {
+      if (friendId) multiplayerClient.markDmRead(friendId);
+      set({ activeDmFriendId: friendId });
+    },
+
+    sendFriendRequest: (targetId, displayName) => {
+      multiplayerClient.sendFriendRequest(targetId);
+      get().showToast(
+        displayName
+          ? `Permintaan berteman dikirim ke ${displayName}`
+          : 'Permintaan berteman dikirim!',
+        'sky'
+      );
+    },
+
+    respondFriendRequest: (requesterId, accept) => {
+      multiplayerClient.respondFriendRequest(requesterId, accept);
+      get().showToast(
+        accept ? 'Permintaan berteman diterima!' : 'Permintaan berteman ditolak.',
+        accept ? 'emerald' : 'amber'
+      );
+    },
+
+    removeFriend: (friendId) => {
+      const cur = get();
+      multiplayerClient.removeFriend(friendId);
+      if (cur.activeDmFriendId === friendId) {
+        set({ activeDmFriendId: null });
+      }
+      get().showToast('Teman dihapus dari daftar.', 'amber');
+    },
+
+    sendDirectMessage: (toPlayerId, text, inviteRoomCode) => {
+      multiplayerClient.sendDirectMessage(toPlayerId, text, inviteRoomCode);
+    },
+
+    inviteFriendToMabar: (friendId, friendName) => {
+      const cur = get();
+      if (cur.mode === 'online' && cur.onlineView?.roomCode) {
+        const code = cur.onlineView.roomCode;
+        multiplayerClient.sendDirectMessage(
+          friendId,
+          `Ayo mabar bareng di room ${code}! 🃏`,
+          code
+        );
+        get().showToast(
+          `Undangan mabar room ${code} dikirim ke ${friendName || 'teman'}!`,
+          'emerald'
+        );
+        return;
+      }
+      // Jika belum berada di dalam room: buatkan room dulu lalu otomatis kirim undangan!
+      set({ pendingInviteFriendId: friendId, activeModal: null });
+      cur.createOnlineRoom({ ...DEFAULT_ROOM_SETTINGS });
+      get().showToast(`Membuat room & mengirim undangan ke ${friendName || 'teman'}...`, 'sky');
+    },
+
+    acceptMabarInvite: (roomCode, notifyId) => {
+      if (notifyId) {
+        get().dismissSocialNotify(notifyId);
+      }
+      set({ activeModal: null });
+      get().joinOnlineRoom(roomCode);
     },
   };
 });

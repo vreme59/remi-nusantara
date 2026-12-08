@@ -5,9 +5,12 @@ import {
   ClientViewState,
   NormalSuit,
   Rank,
+  SocialNotifyPayload,
+  SocialSyncState,
   VoiceSignalPayload,
 } from '../../shared/types';
 import { RoomManager } from '../roomEngine';
+import { WsRoomBridge } from '../wsProtocol';
 
 function mk(suit: NormalSuit, rank: Rank, id: string): Card {
   return { id, suit, rank, isJoker: false };
@@ -328,5 +331,75 @@ describe('RoomManager authoritative multiplayer engine', () => {
         data: { type: 'offer', sdp: 'dummy' },
       },
     });
+  });
+
+  it('tracks recent co-players, manages friendships, and sends DM mabar room invites', () => {
+    const sentA: { event: string; payload: unknown }[] = [];
+    const sentB: { event: string; payload: unknown }[] = [];
+    const bridge = new WsRoomBridge({ botTurnDelayMs: 10, reconnectGraceMs: 5000 });
+
+    bridge.registerSocket('sa', { send: (raw) => sentA.push(JSON.parse(raw)) });
+    bridge.registerSocket('sb', { send: (raw) => sentB.push(JSON.parse(raw)) });
+
+    // 1) Andi buat room, Budi bergabung -> otomatis tercatat di Pernah Main (recentPlayers)
+    bridge.handleMessage(
+      'sa',
+      JSON.stringify({
+        event: 'CREATE_ROOM',
+        payload: { sessionToken: 'ta', name: 'Andi', avatarId: '😎' },
+      })
+    );
+    const createdState = sentA.find((m) => m.event === 'STATE_SYNC')?.payload as {
+      state: ClientViewState;
+    };
+    const roomCode = createdState.state.roomCode;
+
+    bridge.handleMessage(
+      'sb',
+      JSON.stringify({
+        event: 'JOIN_ROOM',
+        payload: { roomCode, sessionToken: 'tb', name: 'Budi', avatarId: '🐯' },
+      })
+    );
+
+    const lastSocialA = [...sentA].reverse().find((m) => m.event === 'SOCIAL_SYNC')
+      ?.payload as SocialSyncState;
+    expect(lastSocialA.recentPlayers.some((p) => p.id === 'tb')).toBe(true);
+
+    // 2) Kirim permintaan teman & terima
+    bridge.handleMessage(
+      'sa',
+      JSON.stringify({ event: 'FRIEND_REQUEST', payload: { targetId: 'tb' } })
+    );
+    const reqNotifyB = [...sentB].reverse().find((m) => m.event === 'SOCIAL_NOTIFY')
+      ?.payload as SocialNotifyPayload;
+    expect(reqNotifyB.kind).toBe('FRIEND_REQUEST');
+    expect(reqNotifyB.fromUser.id).toBe('ta');
+
+    bridge.handleMessage(
+      'sb',
+      JSON.stringify({ event: 'FRIEND_RESPOND', payload: { requesterId: 'ta', accept: true } })
+    );
+    const afterAcceptA = [...sentA].reverse().find((m) => m.event === 'SOCIAL_SYNC')
+      ?.payload as SocialSyncState;
+    expect(afterAcceptA.friends.some((f) => f.id === 'tb')).toBe(true);
+
+    // 3) Kirim pesan DM + ajakan mabar ke roomCode -> diterima real-time oleh Budi
+    bridge.handleMessage(
+      'sa',
+      JSON.stringify({
+        event: 'SEND_DM',
+        payload: { toPlayerId: 'tb', text: 'Gas mabar!', inviteRoomCode: roomCode },
+      })
+    );
+    const inviteNotifyB = [...sentB].reverse().find((m) => m.event === 'SOCIAL_NOTIFY')
+      ?.payload as SocialNotifyPayload;
+    expect(inviteNotifyB.kind).toBe('MABAR_INVITE');
+    expect(inviteNotifyB.inviteRoomCode).toBe(roomCode);
+
+    const socialB = [...sentB].reverse().find((m) => m.event === 'SOCIAL_SYNC')
+      ?.payload as SocialSyncState;
+    expect(socialB.unreadDmCount).toBe(1);
+    expect(socialB.messagesByPeer['ta'][0].text).toBe('Gas mabar!');
   });
 });

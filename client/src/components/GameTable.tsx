@@ -10,6 +10,7 @@ import {
   Minimize2,
   RotateCcw,
   Settings,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -71,6 +72,10 @@ const FloatingHud: React.FC = React.memo(() => {
   const speakerEnabled = useGameStore((s) => s.speakerEnabled);
   const toggleMic = useGameStore((s) => s.toggleMic);
   const toggleSpeaker = useGameStore((s) => s.toggleSpeaker);
+  const socialState = useGameStore((s) => s.socialState);
+  const openFriendsModal = useGameStore((s) => s.openFriendsModal);
+  const socialBadgeCount =
+    (socialState?.unreadDmCount ?? 0) + (socialState?.incomingRequests.length ?? 0);
 
   const isOnline = mode === 'online' && Boolean(onlineView);
   const secondsLeft = useTurnCountdown(
@@ -260,6 +265,20 @@ const FloatingHud: React.FC = React.memo(() => {
                   <VolumeX className="w-3 h-3" />
                 )}
                 <span>{speakerEnabled ? 'Spk ON' : 'Mute'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openFriendsModal()}
+                title="Teman & Ajak Mabar"
+                className="relative px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-extrabold border bg-[#0a1016]/90 text-amber-200 border-amber-400/40 hover:border-amber-300 flex items-center gap-1 active:scale-95"
+              >
+                <Users className="w-3 h-3" />
+                <span>Teman</span>
+                {socialBadgeCount > 0 && (
+                  <span className="tabular-nums-ui px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-tight">
+                    {socialBadgeCount > 9 ? '9+' : socialBadgeCount}
+                  </span>
+                )}
               </button>
             </div>
           </div>

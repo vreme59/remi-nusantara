@@ -4,6 +4,8 @@ import {
   ClientViewState,
   ErrorToastPayload,
   RoomSettings,
+  SocialNotifyPayload,
+  SocialSyncState,
   VoiceSignalPayload,
 } from '@shared/types';
 
@@ -110,6 +112,8 @@ export interface MultiplayerHandlers {
   onErrorToast: (err: ErrorToastPayload) => void;
   onChatMessage?: (msg: ChatMessagePayload) => void;
   onVoiceSignal?: (signal: VoiceSignalPayload) => void;
+  onSocialSync?: (state: SocialSyncState) => void;
+  onSocialNotify?: (notify: SocialNotifyPayload) => void;
 }
 
 class MultiplayerClient {
@@ -163,6 +167,7 @@ class MultiplayerClient {
       }, 25_000);
 
       this.handlers?.onConnectChange(true);
+      this.helloProfile(loadGuestProfile());
 
       // Auto-rejoin room aktif jika koneksi sempat putus saat sedang main di HP
       if (isReconnect) {
@@ -187,6 +192,10 @@ class MultiplayerClient {
           this.handlers?.onChatMessage?.(msg.payload as ChatMessagePayload);
         } else if (msg.event === 'VOICE_SIGNAL') {
           this.handlers?.onVoiceSignal?.(msg.payload as VoiceSignalPayload);
+        } else if (msg.event === 'SOCIAL_SYNC') {
+          this.handlers?.onSocialSync?.(msg.payload as SocialSyncState);
+        } else if (msg.event === 'SOCIAL_NOTIFY') {
+          this.handlers?.onSocialNotify?.(msg.payload as SocialNotifyPayload);
         }
       } catch {
         // Ignore malformed frame
@@ -309,6 +318,34 @@ class MultiplayerClient {
     data: unknown
   ): void {
     this.emit('VOICE_SIGNAL', { toPlayerId, signalType, data });
+  }
+
+  helloProfile(profile: GuestProfile): void {
+    this.emit('HELLO_PROFILE', {
+      sessionToken: profile.sessionToken,
+      name: profile.name,
+      avatarId: profile.avatarId,
+    });
+  }
+
+  sendFriendRequest(targetId: string): void {
+    this.emit('FRIEND_REQUEST', { targetId });
+  }
+
+  respondFriendRequest(requesterId: string, accept: boolean): void {
+    this.emit('FRIEND_RESPOND', { requesterId, accept });
+  }
+
+  removeFriend(friendId: string): void {
+    this.emit('REMOVE_FRIEND', { friendId });
+  }
+
+  sendDirectMessage(toPlayerId: string, text: string, inviteRoomCode?: string | null): void {
+    this.emit('SEND_DM', { toPlayerId, text, inviteRoomCode: inviteRoomCode ?? null });
+  }
+
+  markDmRead(peerId: string): void {
+    this.emit('MARK_DM_READ', { peerId });
   }
 }
 

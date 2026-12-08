@@ -73,6 +73,8 @@ export interface RoomCallbacks {
   onErrorToast: (socketId: string, err: ErrorToastPayload) => void;
   onBroadcastChat?: (roomCode: string, msg: ChatMessagePayload) => void;
   onRelayVoiceSignal?: (targetSocketId: string, payload: VoiceSignalPayload) => void;
+  onCoPlayersMet?: (humanPlayerIds: string[]) => void;
+  onRoomMembershipChanged?: (humanPlayerIds: string[]) => void;
 }
 
 export function generateRoomCode(existingCodes: Set<string>): string {
@@ -104,6 +106,15 @@ export class RoomManager {
 
   public getRoom(roomCode: string): RoomInstance | undefined {
     return this.rooms.get(roomCode.trim().toUpperCase());
+  }
+
+  public getUserRoomCode(playerId: string): string | null {
+    for (const room of this.rooms.values()) {
+      if (room.players.some((p) => p.id === playerId && !p.isBot)) {
+        return room.roomCode;
+      }
+    }
+    return null;
   }
 
   public getRoomCount(): number {
@@ -312,6 +323,10 @@ export class RoomManager {
     this.socketToPlayer.set(params.socketId, { roomCode: code, playerId: player.id });
     room.lastActionText = `${player.name} bergabung ke room`;
     this.syncAllPlayers(room);
+
+    const humanIds = room.players.filter((p) => !p.isBot).map((p) => p.id);
+    this.callbacks.onCoPlayersMet?.(humanIds);
+    this.callbacks.onRoomMembershipChanged?.(humanIds);
     return true;
   }
 
@@ -423,6 +438,9 @@ export class RoomManager {
       return;
     }
     if (room.status === 'playing') return;
+
+    const humanIds = room.players.filter((p) => !p.isBot).map((p) => p.id);
+    this.callbacks.onCoPlayersMet?.(humanIds);
 
     this.startRound(room, true);
   }
